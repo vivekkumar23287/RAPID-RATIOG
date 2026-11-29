@@ -21,7 +21,7 @@ interface SMCOverlayProps {
   chartWidth: number;
   chartHeight: number;
   settings: SMCSettings;
-  onToggleSettings: (newSettings: SMCSettings) => void;
+  onToggleSettings?: (newSettings: SMCSettings) => void;
 }
 
 export default function SMCOverlay({
@@ -33,10 +33,8 @@ export default function SMCOverlay({
   chartWidth,
   chartHeight,
   settings,
-  onToggleSettings,
 }: SMCOverlayProps) {
   const [smcData, setSmcData] = useState<any>(null);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   useEffect(() => {
     if (!settings.enabled || !symbol) return;
@@ -59,125 +57,21 @@ export default function SMCOverlay({
   }, [symbol, timeframe, settings.enabled]);
 
   if (!settings.enabled || !smcData) {
-    return (
-      <div style={{ position: "absolute", top: 12, right: 12, zIndex: 30 }}>
-        <button
-          onClick={() => onToggleSettings({ ...settings, enabled: true })}
-          style={{
-            padding: "5px 12px",
-            fontSize: "12px",
-            fontWeight: 700,
-            borderRadius: "6px",
-            border: "1px solid #CBD5E1",
-            background: "#FFFFFF",
-            color: "#0F2044",
-            cursor: "pointer",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-          }}
-        >
-          SMC: OFF
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (
-    <>
-      {/* Top Floating Controls */}
-      <div style={{ position: "absolute", top: 12, right: 12, zIndex: 30, display: "flex", gap: "8px" }}>
-        <button
-          onClick={() => onToggleSettings({ ...settings, enabled: false })}
-          style={{
-            padding: "5px 12px",
-            fontSize: "12px",
-            fontWeight: 700,
-            borderRadius: "6px",
-            border: "1px solid #10B981",
-            background: "#10B98115",
-            color: "#059669",
-            cursor: "pointer",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-          }}
-        >
-          SMC: ON
-        </button>
-        <button
-          onClick={() => setShowSettingsModal(!showSettingsModal)}
-          style={{
-            padding: "5px 10px",
-            fontSize: "12px",
-            fontWeight: 600,
-            borderRadius: "6px",
-            border: "1px solid #CBD5E1",
-            background: "#FFFFFF",
-            color: "#475569",
-            cursor: "pointer",
-          }}
-        >
-          ⚙️ Layers
-        </button>
-      </div>
-
-      {/* Settings Dropdown */}
-      {showSettingsModal && (
-        <div
-          style={{
-            position: "absolute",
-            top: 48,
-            right: 12,
-            zIndex: 40,
-            background: "#FFFFFF",
-            border: "1px solid #E2E8F0",
-            borderRadius: "10px",
-            padding: "12px 16px",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-            width: "200px",
-            fontSize: "12px",
-          }}
-        >
-          <div style={{ fontWeight: 800, color: "#0F2044", marginBottom: "8px" }}>SMC Indicators</div>
-          {[
-            { key: "bos", label: "Break of Structure (BOS)" },
-            { key: "choch", label: "Change of Character (CHoCH)" },
-            { key: "fvg", label: "Fair Value Gaps (FVG)" },
-            { key: "orderBlocks", label: "Order Blocks (OB)" },
-            { key: "liquidity", label: "Equal Highs/Lows (EQH/EQL)" },
-            { key: "premiumDiscount", label: "Premium / Discount Zones" },
-          ].map(({ key, label }) => (
-            <label
-              key={key}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "4px 0",
-                cursor: "pointer",
-                color: "#334155",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={(settings as any)[key]}
-                onChange={(e) => onToggleSettings({ ...settings, [key]: e.target.checked })}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      )}
-
-      {/* SVG Canvas for Drawing SMC Structures */}
-      <svg
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: chartWidth,
-          height: chartHeight,
-          pointerEvents: "none",
-          zIndex: 20,
-        }}
-      >
+    <svg
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: chartWidth,
+        height: chartHeight,
+        pointerEvents: "none",
+        zIndex: 20,
+      }}
+    >
         {/* 1. Fair Value Gaps (FVG) */}
         {settings.fvg &&
           smcData.fvgs?.map((fvg: any) => {
@@ -366,6 +260,5 @@ export default function SMCOverlay({
           );
         })()}
       </svg>
-    </>
   );
 }

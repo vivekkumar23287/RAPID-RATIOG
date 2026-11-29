@@ -216,6 +216,17 @@ export default function StockChartPage() {
     if (savedIndicators) {
       try { setIndicatorSettings(JSON.parse(savedIndicators)); } catch (e) { }
     }
+    const savedSmc = localStorage.getItem("smc_settings");
+    if (savedSmc) {
+      try {
+        const parsed = JSON.parse(savedSmc);
+        setSmcSettings((prev) => ({
+          ...prev,
+          ...parsed,
+          enabled: prev.enabled || !!parsed.enabled,
+        }));
+      } catch (e) { }
+    }
   }, [rawSymbol]);
 
   useEffect(() => {
@@ -223,6 +234,12 @@ export default function StockChartPage() {
       localStorage.setItem("indicator_settings", JSON.stringify(indicatorSettings));
     } catch (e) { }
   }, [indicatorSettings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("smc_settings", JSON.stringify(smcSettings));
+    } catch (e) { }
+  }, [smcSettings]);
 
 
   const saveLayoutToDb = async (layout: ChartLayout) => {
@@ -1320,6 +1337,9 @@ export default function StockChartPage() {
             >
               <ChartLineUp size={14} weight="bold" />
               Indicators
+              {(indicatorSettings.ema1.enabled || indicatorSettings.ema2.enabled || indicatorSettings.bb.enabled || indicatorSettings.rsi.enabled || smcSettings.enabled) && (
+                <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10B981", marginLeft: "2px" }} />
+              )}
             </button>
 
             {showIndicatorMenu && (
@@ -1520,6 +1540,73 @@ export default function StockChartPage() {
                             </div>
                           </div>
                         )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Smart Money Concepts (SMC) */}
+                  <div style={{ border: "1px solid #E2E8F0", borderRadius: "10px", background: "#F8FAFC", overflow: "hidden" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "8px 12px",
+                        background: smcSettings.enabled ? "#F1F5F9" : "transparent",
+                        borderBottom: smcSettings.enabled ? "1px solid #E2E8F0" : "none"
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <input
+                          id="smc-toggle"
+                          type="checkbox"
+                          checked={smcSettings.enabled}
+                          onChange={(e) => setSmcSettings({ ...smcSettings, enabled: e.target.checked })}
+                          style={{ cursor: "pointer", accentColor: "#E01F2E" }}
+                        />
+                        <label htmlFor="smc-toggle" style={{ fontWeight: 700, fontSize: "12px", color: "#0F2044", cursor: "pointer", fontFamily: "Satoshi, sans-serif" }}>Smart Money Concepts (SMC)</label>
+                      </div>
+                      {smcSettings.enabled && (
+                        <span style={{ fontSize: "9px", fontWeight: 800, color: "#059669", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.25)", padding: "1px 6px", borderRadius: "4px" }}>ON</span>
+                      )}
+                    </div>
+
+                    {smcSettings.enabled && (
+                      <div style={{ padding: "8px 12px 10px 12px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                        <span style={{ fontSize: "9px", fontWeight: 800, color: "#64748B", fontFamily: "Satoshi, sans-serif", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "2px" }}>
+                          SMC Layers
+                        </span>
+
+                        {[
+                          { key: "bos", label: "Break of Structure (BOS)" },
+                          { key: "choch", label: "Change of Character (CHoCH)" },
+                          { key: "fvg", label: "Fair Value Gaps (FVG)" },
+                          { key: "orderBlocks", label: "Order Blocks (OB)" },
+                          { key: "liquidity", label: "Equal Highs/Lows (EQH/EQL)" },
+                          { key: "premiumDiscount", label: "Premium / Discount Zones" },
+                        ].map(({ key, label }) => (
+                          <label
+                            key={key}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              padding: "2px 0",
+                              cursor: "pointer",
+                              fontSize: "11px",
+                              color: "#334155",
+                              fontFamily: "Satoshi, sans-serif"
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={(smcSettings as any)[key]}
+                              onChange={(e) => setSmcSettings({ ...smcSettings, [key]: e.target.checked })}
+                              style={{ cursor: "pointer", accentColor: "#0F2044" }}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
                       </div>
                     )}
                   </div>
