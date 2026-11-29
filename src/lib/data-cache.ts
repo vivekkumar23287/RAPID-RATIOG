@@ -125,14 +125,17 @@ export async function fetchStockDataCached(
   symbol: string,
   range: string = "1y",
   interval: string = "1d",
-  dateParam?: string
+  dateParam?: string,
+  forceFresh: boolean = false
 ): Promise<any> {
   const upper = symbol.toUpperCase();
   const cacheKey = `stock_data_${upper}_${range}_${interval}_${dateParam || ""}`;
 
-  const cached = getFromCache<any>(cacheKey, TTL_STOCK_DATA);
-  if (cached && isCacheFresh(cacheKey, TTL_STOCK_DATA)) {
-    return cached;
+  if (!forceFresh) {
+    const cached = getFromCache<any>(cacheKey, TTL_STOCK_DATA);
+    if (cached && isCacheFresh(cacheKey, TTL_STOCK_DATA)) {
+      return cached;
+    }
   }
 
   try {
@@ -149,7 +152,7 @@ export async function fetchStockDataCached(
     console.warn(`[data-cache] Stock data fetch error for ${upper}:`, err);
   }
 
-  return cached || null;
+  return getFromCache<any>(cacheKey, TTL_STOCK_DATA) || null;
 }
 
 /**

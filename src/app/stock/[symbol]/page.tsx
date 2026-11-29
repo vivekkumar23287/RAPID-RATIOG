@@ -196,7 +196,7 @@ export default function StockChartPage() {
   const [indicatorSettings, setIndicatorSettings] = useState({
     rsi: {
       enabled: false,
-      period: 14,
+      period: 23,
       smoothingLength: 14,
       color: "#7E57C2",
       maColor: "#FF9800",
@@ -542,9 +542,21 @@ export default function StockChartPage() {
     return result;
   };
 
-  const calculateRSI = (data: any[], period: number) => {
-    if (data.length <= period) return [];
-    const result = [];
+  type RsiSeriesPoint = { time: any; value?: number };
+
+  const calculateRSI = (data: any[], period: number): RsiSeriesPoint[] => {
+    if (!data || data.length === 0) return [];
+    if (data.length <= period) {
+      return data.map(d => ({ time: d.time }));
+    }
+
+    const result: RsiSeriesPoint[] = [];
+
+    // Warm-up candles: whitespace data (preserves identical array length and index alignment)
+    for (let i = 0; i < period; i++) {
+      result.push({ time: data[i].time });
+    }
+
     let gains = 0;
     let losses = 0;
 
@@ -557,12 +569,41 @@ export default function StockChartPage() {
     let avgGain = gains / period;
     let avgLoss = losses / period;
 
+    // First RSI value at index = period (corresponds to candle period)
+    const rs0 = avgLoss === 0 ? 100 : avgGain / avgLoss;
+    const rsi0 = avgLoss === 0 ? 100 : 100 - (100 / (1 + rs0));
+    result.push({ time: data[period].time, value: Number(rsi0.toFixed(2)) });
+
+    // Subsequent values using Wilder's smoothed moving average
     for (let i = period + 1; i < data.length; i++) {
       const diff = data[i].close - data[i - 1].close;
       avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
       avgLoss = (avgLoss * (period - 1) + (diff < 0 ? -diff : 0)) / period;
       const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-      result.push({ time: data[i].time, value: 100 - 100 / (1 + rs) });
+      const rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + rs));
+      result.push({ time: data[i].time, value: Number(rsi.toFixed(2)) });
+    }
+    return result;
+  };
+
+  const calculateRSISMA = (rsiData: RsiSeriesPoint[], period: number, smoothLen: number): RsiSeriesPoint[] => {
+    if (!rsiData || rsiData.length === 0) return [];
+    const result: RsiSeriesPoint[] = [];
+    const firstSmaIdx = period + smoothLen - 1;
+
+    for (let i = 0; i < rsiData.length; i++) {
+      if (i < firstSmaIdx || rsiData[i].value === undefined) {
+        result.push({ time: rsiData[i].time });
+      } else {
+        let sum = 0;
+        for (let j = i - smoothLen + 1; j <= i; j++) {
+          sum += (rsiData[j].value ?? 0);
+        }
+        result.push({
+          time: rsiData[i].time,
+          value: Number((sum / smoothLen).toFixed(2))
+        });
+      }
     }
     return result;
   };
@@ -753,33 +794,26 @@ export default function StockChartPage() {
 
     if (indicatorSettings.rsi.enabled) {
       const rsiData = calculateRSI(data, indicatorSettings.rsi.period);
-
-      const smoothedMAData: any[] = [];
-      const smoothLen = Math.max(1, indicatorSettings.rsi.smoothingLength || 14);
-      for (let i = smoothLen - 1; i < rsiData.length; i++) {
-        const slice = rsiData.slice(i - smoothLen + 1, i + 1);
-        const sum = slice.reduce((acc, val) => acc + val.value, 0);
-        smoothedMAData.push({
-          time: rsiData[i].time,
-          value: Number((sum / slice.length).toFixed(2))
-        });
-      }
+      const smoothedMAData = calculateRSISMA(rsiData, indicatorSettings.rsi.period, indicatorSettings.rsi.smoothingLength);
 
       // Populate lookup map and latest point for top-left header
       const dataMap = new Map<number, { rsi: number; ma: number }>();
-      const maMap = new Map<number, number>();
-      smoothedMAData.forEach((m) => maMap.set(m.time as number, m.value));
-      rsiData.forEach((r) => {
-        const t = r.time as number;
-        const maVal = maMap.get(t) ?? r.value;
-        dataMap.set(t, { rsi: r.value, ma: maVal });
-      });
+      for (let i = indicatorSettings.rsi.period; i < rsiData.length; i++) {
+        if (rsiData[i].value !== undefined) {
+          const t = Number(rsiData[i].time);
+          const rVal = rsiData[i].value!;
+          const mVal = smoothedMAData[i]?.value ?? rVal;
+          dataMap.set(t, { rsi: rVal, ma: mVal });
+        }
+      }
       rsiDataMapRef.current = dataMap;
 
-      if (rsiData.length > 0) {
+      if (rsiData.length > indicatorSettings.rsi.period) {
         const lastR = rsiData[rsiData.length - 1];
-        const lastMa = maMap.get(lastR.time as number) ?? lastR.value;
-        setLatestRsiPoint({ rsi: lastR.value, ma: lastMa });
+        const lastM = smoothedMAData[smoothedMAData.length - 1];
+        if (lastR?.value !== undefined) {
+          setLatestRsiPoint({ rsi: lastR.value, ma: lastM?.value ?? lastR.value });
+        }
       }
 
       const initRsi = () => {
@@ -1087,7 +1121,7 @@ export default function StockChartPage() {
       if (!isFirstLoad && document.hidden) return;
 
       try {
-        const data = await fetchStockDataCached(rawSymbol, timeframe.range, timeframe.interval, selectedDate);
+        const data = await fetchStockDataCached(rawSymbol, timeframe.range, timeframe.interval, selectedDate, !isFirstLoad);
         if (!isMounted) return;
         if (!data) throw new Error("Failed to load stock data");
         if (data.error) throw new Error(data.error);
@@ -1105,6 +1139,35 @@ export default function StockChartPage() {
 
           liveCandleRef.current = { ...lastCandle };
           candleSeriesRef.current.setData(candles);
+
+          // Synchronously update RSI and RSI-SMA with the exact same candle dataset
+          if (indicatorSettings.rsi.enabled && rsiSeriesRef.current) {
+            const rsiData = calculateRSI(candles, indicatorSettings.rsi.period);
+            const smoothedMAData = calculateRSISMA(rsiData, indicatorSettings.rsi.period, indicatorSettings.rsi.smoothingLength);
+            rsiSeriesRef.current.setData(rsiData);
+            const maSeries = (rsiChartRef.current as any)?.maSeries;
+            if (maSeries) {
+              maSeries.setData(smoothedMAData);
+            }
+            const dataMap = new Map<number, { rsi: number; ma: number }>();
+            for (let i = indicatorSettings.rsi.period; i < rsiData.length; i++) {
+              if (rsiData[i].value !== undefined) {
+                const t = Number(rsiData[i].time);
+                const rVal = rsiData[i].value!;
+                const mVal = smoothedMAData[i]?.value ?? rVal;
+                dataMap.set(t, { rsi: rVal, ma: mVal });
+              }
+            }
+            rsiDataMapRef.current = dataMap;
+
+            if (rsiData.length > indicatorSettings.rsi.period) {
+              const lastR = rsiData[rsiData.length - 1];
+              const lastM = smoothedMAData[smoothedMAData.length - 1];
+              if (lastR?.value !== undefined) {
+                setLatestRsiPoint({ rsi: lastR.value, ma: lastM?.value ?? lastR.value });
+              }
+            }
+          }
 
           if (isFirstLoad) {
             const totalCandles = candles.length;
