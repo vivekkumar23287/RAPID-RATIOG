@@ -153,7 +153,18 @@ export default function StockChartPage() {
   const bbMiddleSeriesRef = useRef<any>(null);
   const rsiChartRef = useRef<any>(null);
   const rsiSeriesRef = useRef<any>(null);
+  const rsiResizeObserverRef = useRef<ResizeObserver | null>(null);
 
+  // Dedicated resizable RSI panel state
+  const [rsiPanelHeight, setRsiPanelHeight] = useState(200);
+  const [isDraggingRsiDivider, setIsDraggingRsiDivider] = useState(false);
+  const rsiDragStartYRef = useRef(0);
+  const rsiDragStartHeightRef = useRef(200);
+
+  // TradingView-style top-left values
+  const [hoveredRsiPoint, setHoveredRsiPoint] = useState<{ rsi: number; ma: number } | null>(null);
+  const [latestRsiPoint, setLatestRsiPoint] = useState<{ rsi: number; ma: number } | null>(null);
+  const rsiDataMapRef = useRef<Map<number, { rsi: number; ma: number }>>(new Map());
 
   const [smcSettings, setSmcSettings] = useState<SMCSettings>(() => {
     if (typeof window !== "undefined") {
@@ -185,16 +196,16 @@ export default function StockChartPage() {
   const [indicatorSettings, setIndicatorSettings] = useState({
     rsi: {
       enabled: false,
-      period: 23,
+      period: 14,
       smoothingLength: 14,
-      color: "#FACC15",
-      maColor: "#22C55E",
+      color: "#7E57C2",
+      maColor: "#FF9800",
       upperLimit: 70,
       bullLimit: 60,
       middleLimit: 50,
       lowerLimit: 30,
-      limitColor: "rgba(100, 116, 139, 0.5)",
-      backgroundColor: "rgba(250, 204, 21, 0.05)"
+      limitColor: "rgba(100, 116, 139, 0.4)",
+      backgroundColor: "rgba(126, 87, 194, 0.05)"
     },
     ema1: { enabled: false, period: 9, color: "#2196f3" },
     ema2: { enabled: false, period: 21, color: "#ff9800" },
@@ -203,8 +214,36 @@ export default function StockChartPage() {
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [rsiTab, setRsiTab] = useState<'inputs' | 'style'>('inputs');
 
-
   const draggingRef = useRef<{ id: string, startX: number, startY: number, initialOffsetX: number, initialOffsetY: number, offsetX: number, offsetY: number } | null>(null);
+
+  // Drag listeners for RSI divider resize
+  useEffect(() => {
+    if (!isDraggingRsiDivider) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const deltaY = rsiDragStartYRef.current - e.clientY;
+      const newHeight = Math.max(120, Math.min(500, rsiDragStartHeightRef.current + deltaY));
+      setRsiPanelHeight(newHeight);
+    };
+
+    const handleMouseUp = () => {
+      setIsDraggingRsiDivider(false);
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isDraggingRsiDivider]);
+
+  const handleRsiDividerMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingRsiDivider(true);
+    rsiDragStartYRef.current = e.clientY;
+    rsiDragStartHeightRef.current = rsiPanelHeight;
+  };
 
   useEffect(() => {
 
@@ -214,7 +253,16 @@ export default function StockChartPage() {
     }
     const savedIndicators = localStorage.getItem("indicator_settings");
     if (savedIndicators) {
-      try { setIndicatorSettings(JSON.parse(savedIndicators)); } catch (e) { }
+      try {
+        const parsed = JSON.parse(savedIndicators);
+        if (parsed?.rsi) {
+          if (parsed.rsi.color === "#FACC15") parsed.rsi.color = "#7E57C2";
+          if (parsed.rsi.maColor === "#22C55E") parsed.rsi.maColor = "#FF9800";
+          if (!parsed.rsi.middleLimit) parsed.rsi.middleLimit = 50;
+          if (!parsed.rsi.bullLimit) parsed.rsi.bullLimit = 60;
+        }
+        setIndicatorSettings(parsed);
+      } catch (e) { }
     }
     const savedSmc = localStorage.getItem("smc_settings");
     if (savedSmc) {
@@ -564,6 +612,7 @@ export default function StockChartPage() {
         borderColor: "#E2E8F0",
         autoScale: true,
         alignLabels: true,
+        minimumWidth: 70,
       },
       timeScale: {
         borderColor: "#E2E8F0",
@@ -630,6 +679,10 @@ export default function StockChartPage() {
       bbUpperSeriesRef.current = null;
       bbLowerSeriesRef.current = null;
       bbMiddleSeriesRef.current = null;
+      if (rsiResizeObserverRef.current) {
+        rsiResizeObserverRef.current.disconnect();
+        rsiResizeObserverRef.current = null;
+      }
       if (rsiChartRef.current) rsiChartRef.current.remove();
       rsiChartRef.current = null;
     };
@@ -701,29 +754,64 @@ export default function StockChartPage() {
     if (indicatorSettings.rsi.enabled) {
       const rsiData = calculateRSI(data, indicatorSettings.rsi.period);
 
-
       const smoothedMAData: any[] = [];
-      const smoothLen = indicatorSettings.rsi.smoothingLength;
-      for (let i = smoothLen; i < rsiData.length; i++) {
-        const slice = rsiData.slice(i - smoothLen, i);
+      const smoothLen = Math.max(1, indicatorSettings.rsi.smoothingLength || 14);
+      for (let i = smoothLen - 1; i < rsiData.length; i++) {
+        const slice = rsiData.slice(i - smoothLen + 1, i + 1);
         const sum = slice.reduce((acc, val) => acc + val.value, 0);
         smoothedMAData.push({
           time: rsiData[i].time,
-          value: sum / smoothLen
+          value: Number((sum / slice.length).toFixed(2))
         });
+      }
+
+      // Populate lookup map and latest point for top-left header
+      const dataMap = new Map<number, { rsi: number; ma: number }>();
+      const maMap = new Map<number, number>();
+      smoothedMAData.forEach((m) => maMap.set(m.time as number, m.value));
+      rsiData.forEach((r) => {
+        const t = r.time as number;
+        const maVal = maMap.get(t) ?? r.value;
+        dataMap.set(t, { rsi: r.value, ma: maVal });
+      });
+      rsiDataMapRef.current = dataMap;
+
+      if (rsiData.length > 0) {
+        const lastR = rsiData[rsiData.length - 1];
+        const lastMa = maMap.get(lastR.time as number) ?? lastR.value;
+        setLatestRsiPoint({ rsi: lastR.value, ma: lastMa });
       }
 
       const initRsi = () => {
         if (!rsiContainerRef.current) return;
         const width = rsiContainerRef.current.clientWidth || 800;
-        const height = rsiContainerRef.current.clientHeight || 150;
+        const height = rsiContainerRef.current.clientHeight || 200;
+
+        const autoscaleInfoProvider = () => ({
+          priceRange: {
+            minValue: 0,
+            maxValue: 100,
+          },
+          margins: {
+            above: 0,
+            below: 0,
+          },
+        });
 
         if (!rsiChartRef.current) {
           const rsiChart = createChart(rsiContainerRef.current, {
             width,
             height,
-            layout: { background: { type: ColorType.Solid, color: "#FFFFFF" }, textColor: "#475569", fontFamily: "Satoshi, sans-serif" },
-            grid: { vertLines: { visible: false }, horzLines: { color: "#F1F5F9" } },
+            layout: {
+              background: { type: ColorType.Solid, color: "#FFFFFF" },
+              textColor: "#64748B",
+              fontFamily: "Satoshi, sans-serif",
+              attributionLogo: false,
+            },
+            grid: {
+              vertLines: { visible: false },
+              horzLines: { color: "rgba(226, 232, 240, 0.7)" },
+            },
             timeScale: {
               visible: false,
               rightOffset: 15,
@@ -733,51 +821,71 @@ export default function StockChartPage() {
             },
             crosshair: {
               mode: 0,
-              vertLine: { labelBackgroundColor: '#000000' },
-              horzLine: { labelBackgroundColor: '#000000' },
+              vertLine: { labelBackgroundColor: '#0F2044', color: "rgba(15, 32, 68, 0.3)", width: 1, style: 2 },
+              horzLine: { labelBackgroundColor: '#7E57C2', color: "rgba(126, 87, 194, 0.4)", width: 1, style: 2 },
             },
-            rightPriceScale: { borderColor: "#E2E8F0", scaleMargins: { top: 0.1, bottom: 0.1 }, autoScale: true },
+            rightPriceScale: {
+              borderColor: "#E2E8F0",
+              autoScale: false,
+              minimumWidth: 70,
+              entireTextOnly: true,
+              ticksVisible: true,
+              scaleMargins: {
+                top: 0.05,
+                bottom: 0.05,
+              },
+            },
           });
 
           const rsiSeries = rsiChart.addSeries(LineSeries, {
-            color: indicatorSettings.rsi.color,
+            color: indicatorSettings.rsi.color || "#7E57C2",
             lineWidth: 2,
             priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+            autoscaleInfoProvider,
           });
 
           const rsiMASeries = rsiChart.addSeries(LineSeries, {
-            color: indicatorSettings.rsi.maColor,
-            lineWidth: 2,
+            color: indicatorSettings.rsi.maColor || "#FF9800",
+            lineWidth: 1,
             priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+            autoscaleInfoProvider,
           });
 
-          // Bullish Momentum Level 60 reference line (TradingView setup)
+          // Reference levels: 70, 60, 50, 30
+          const upperLine = rsiSeries.createPriceLine({
+            price: indicatorSettings.rsi.upperLimit || 70,
+            color: "#7E57C2",
+            lineWidth: 1,
+            lineStyle: 2, // Dashed
+            axisLabelVisible: true,
+            title: `OB 70`,
+          });
+
           const bullLine = rsiSeries.createPriceLine({
             price: indicatorSettings.rsi.bullLimit || 60,
             color: "#EAB308",
-            lineWidth: 2,
-            lineStyle: 0, // Solid
+            lineWidth: 1,
+            lineStyle: 2, // Dashed
             axisLabelVisible: true,
             title: `BULL 60`,
           });
 
-          // Create Upper Limit (70) and Lower Limit (30) reference lines
-          const upperLine = rsiSeries.createPriceLine({
-            price: indicatorSettings.rsi.upperLimit,
-            color: indicatorSettings.rsi.limitColor,
+          const midLine = rsiSeries.createPriceLine({
+            price: indicatorSettings.rsi.middleLimit || 50,
+            color: "#94A3B8",
             lineWidth: 1,
-            lineStyle: 2, // Dashed
+            lineStyle: 1, // Dotted
             axisLabelVisible: true,
-            title: `OB ${indicatorSettings.rsi.upperLimit}`,
+            title: `50`,
           });
 
           const lowerLine = rsiSeries.createPriceLine({
-            price: indicatorSettings.rsi.lowerLimit,
-            color: indicatorSettings.rsi.limitColor,
+            price: indicatorSettings.rsi.lowerLimit || 30,
+            color: "#7E57C2",
             lineWidth: 1,
             lineStyle: 2, // Dashed
             axisLabelVisible: true,
-            title: `OS ${indicatorSettings.rsi.lowerLimit}`,
+            title: `OS 30`,
           });
 
           rsiChartRef.current = rsiChart;
@@ -785,43 +893,64 @@ export default function StockChartPage() {
           (rsiChartRef.current as any).maSeries = rsiMASeries;
           (rsiChartRef.current as any).bullLine = bullLine;
           (rsiChartRef.current as any).upperLine = upperLine;
+          (rsiChartRef.current as any).midLine = midLine;
           (rsiChartRef.current as any).lowerLine = lowerLine;
+
+          if (rsiResizeObserverRef.current) {
+            rsiResizeObserverRef.current.disconnect();
+          }
+          const obs = new ResizeObserver(() => {
+            if (rsiContainerRef.current && rsiChartRef.current) {
+              const cw = rsiContainerRef.current.clientWidth;
+              const ch = rsiContainerRef.current.clientHeight;
+              if (cw > 0 && ch > 0) {
+                rsiChartRef.current.applyOptions({ width: cw, height: ch });
+              }
+            }
+          });
+          obs.observe(rsiContainerRef.current);
+          rsiResizeObserverRef.current = obs;
+
           setRsiChartReady(true);
         }
 
         if (rsiSeriesRef.current) {
           rsiSeriesRef.current.setData(rsiData);
-          rsiSeriesRef.current.applyOptions({ color: indicatorSettings.rsi.color });
+          rsiSeriesRef.current.applyOptions({ color: indicatorSettings.rsi.color || "#7E57C2" });
 
           const maSeries = (rsiChartRef.current as any).maSeries;
           if (maSeries) {
             maSeries.setData(smoothedMAData);
-            maSeries.applyOptions({ color: indicatorSettings.rsi.maColor });
+            maSeries.applyOptions({ color: indicatorSettings.rsi.maColor || "#FF9800" });
           }
 
-          // Update limit line prices and colors dynamically
+          // Update limit line prices and titles dynamically
           const bullLine = (rsiChartRef.current as any).bullLine;
           const upperLine = (rsiChartRef.current as any).upperLine;
+          const midLine = (rsiChartRef.current as any).midLine;
           const lowerLine = (rsiChartRef.current as any).lowerLine;
           if (bullLine) {
             bullLine.applyOptions({
               price: indicatorSettings.rsi.bullLimit || 60,
-              color: "#EAB308",
               title: `BULL ${indicatorSettings.rsi.bullLimit || 60}`,
             });
           }
           if (upperLine) {
             upperLine.applyOptions({
-              price: indicatorSettings.rsi.upperLimit,
-              color: indicatorSettings.rsi.limitColor,
-              title: `OB ${indicatorSettings.rsi.upperLimit}`,
+              price: indicatorSettings.rsi.upperLimit || 70,
+              title: `OB ${indicatorSettings.rsi.upperLimit || 70}`,
+            });
+          }
+          if (midLine) {
+            midLine.applyOptions({
+              price: indicatorSettings.rsi.middleLimit || 50,
+              title: `${indicatorSettings.rsi.middleLimit || 50}`,
             });
           }
           if (lowerLine) {
             lowerLine.applyOptions({
-              price: indicatorSettings.rsi.lowerLimit,
-              color: indicatorSettings.rsi.limitColor,
-              title: `OS ${indicatorSettings.rsi.lowerLimit}`,
+              price: indicatorSettings.rsi.lowerLimit || 30,
+              title: `OS ${indicatorSettings.rsi.lowerLimit || 30}`,
             });
           }
         }
@@ -829,10 +958,15 @@ export default function StockChartPage() {
 
       initRsi();
     } else if (rsiChartRef.current) {
+      if (rsiResizeObserverRef.current) {
+        rsiResizeObserverRef.current.disconnect();
+        rsiResizeObserverRef.current = null;
+      }
       rsiChartRef.current.remove();
       rsiChartRef.current = null;
       rsiSeriesRef.current = null;
       setRsiChartReady(false);
+      setHoveredRsiPoint(null);
     }
   }, [chartReady, stockData, indicatorSettings]);
 
@@ -876,10 +1010,19 @@ export default function StockChartPage() {
       try {
         if (!param || !param.point || !param.time) {
           rsiChart.clearCrosshairPosition();
+          setHoveredRsiPoint(null);
           return;
         }
         // Price value of 50 keeps the horizontal crosshair at midpoint (RSI range 0-100)
         rsiChart.setCrosshairPosition(50, param.time, rsiSeries);
+
+        const timeKey = typeof param.time === 'number' ? param.time : (param.time as any)?.timestamp || 0;
+        const pt = rsiDataMapRef.current.get(timeKey);
+        if (pt) {
+          setHoveredRsiPoint(pt);
+        } else {
+          setHoveredRsiPoint(null);
+        }
       } catch (_) { }
     };
 
@@ -887,12 +1030,21 @@ export default function StockChartPage() {
       try {
         if (!param || !param.point || !param.time) {
           mainChart.clearCrosshairPosition();
+          setHoveredRsiPoint(null);
           return;
         }
         // Use coordinateToPrice at chart center to get a valid price on the main series
         const chartHeight = mainChart.chartElement()?.clientHeight || 400;
         const price = mainSeries.coordinateToPrice(chartHeight / 2);
         mainChart.setCrosshairPosition(price ?? 0, param.time, mainSeries);
+
+        const timeKey = typeof param.time === 'number' ? param.time : (param.time as any)?.timestamp || 0;
+        const pt = rsiDataMapRef.current.get(timeKey);
+        if (pt) {
+          setHoveredRsiPoint(pt);
+        } else {
+          setHoveredRsiPoint(null);
+        }
       } catch (_) { }
     };
 
@@ -1527,15 +1679,19 @@ export default function StockChartPage() {
                               <input type="color" value={indicatorSettings.rsi.maColor} onChange={(e) => setIndicatorSettings({ ...indicatorSettings, rsi: { ...indicatorSettings.rsi, maColor: e.target.value } })} style={{ width: "20px", height: "20px", border: "none", background: "none", cursor: "pointer" }} />
                             </div>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: "6px", borderTop: "1px dashed #E2E8F0" }}>
-                              <span style={{ fontSize: "9px", color: "#64748B", fontWeight: 700, fontFamily: "Satoshi, sans-serif" }}>UPPER LIMIT</span>
+                              <span style={{ fontSize: "9px", color: "#7E57C2", fontWeight: 700, fontFamily: "Satoshi, sans-serif" }}>OVERBOUGHT (70)</span>
                               <input type="number" value={indicatorSettings.rsi.upperLimit} onChange={(e) => setIndicatorSettings({ ...indicatorSettings, rsi: { ...indicatorSettings.rsi, upperLimit: parseInt(e.target.value) || 0 } })} style={{ width: "45px", padding: "3px 6px", borderRadius: "4px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F2044", fontSize: "10px", outline: "none" }} />
                             </div>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                              <span style={{ fontSize: "9px", color: "#EAB308", fontWeight: 800, fontFamily: "Satoshi, sans-serif" }}>BULL TRIGGER (60)</span>
+                              <span style={{ fontSize: "9px", color: "#EAB308", fontWeight: 800, fontFamily: "Satoshi, sans-serif" }}>BULL MOMENTUM (60)</span>
                               <input type="number" value={indicatorSettings.rsi.bullLimit || 60} onChange={(e) => setIndicatorSettings({ ...indicatorSettings, rsi: { ...indicatorSettings.rsi, bullLimit: parseInt(e.target.value) || 0 } })} style={{ width: "45px", padding: "3px 6px", borderRadius: "4px", border: "1px solid #EAB308", background: "#FEF9C3", color: "#854D0E", fontSize: "10px", fontWeight: 700, outline: "none" }} />
                             </div>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                              <span style={{ fontSize: "9px", color: "#64748B", fontWeight: 700, fontFamily: "Satoshi, sans-serif" }}>LOWER LIMIT</span>
+                              <span style={{ fontSize: "9px", color: "#64748B", fontWeight: 700, fontFamily: "Satoshi, sans-serif" }}>NEUTRAL LEVEL (50)</span>
+                              <input type="number" value={indicatorSettings.rsi.middleLimit || 50} onChange={(e) => setIndicatorSettings({ ...indicatorSettings, rsi: { ...indicatorSettings.rsi, middleLimit: parseInt(e.target.value) || 0 } })} style={{ width: "45px", padding: "3px 6px", borderRadius: "4px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F2044", fontSize: "10px", outline: "none" }} />
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                              <span style={{ fontSize: "9px", color: "#7E57C2", fontWeight: 700, fontFamily: "Satoshi, sans-serif" }}>OVERSOLD (30)</span>
                               <input type="number" value={indicatorSettings.rsi.lowerLimit} onChange={(e) => setIndicatorSettings({ ...indicatorSettings, rsi: { ...indicatorSettings.rsi, lowerLimit: parseInt(e.target.value) || 0 } })} style={{ width: "45px", padding: "3px 6px", borderRadius: "4px", border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#0F2044", fontSize: "10px", outline: "none" }} />
                             </div>
                           </div>
@@ -2052,14 +2208,102 @@ export default function StockChartPage() {
 
           <div
             ref={chartContainerRef}
-            style={{ width: "100%", height: "100%", minHeight: 0, flex: indicatorSettings.rsi.enabled ? 8 : 1 }}
+            style={{ width: "100%", flex: 1, minHeight: 0, position: "relative" }}
           />
 
           {indicatorSettings.rsi.enabled && (
-            <div
-              ref={rsiContainerRef}
-              style={{ width: "100%", height: "100%", minHeight: 0, flex: 2, borderTop: "1px solid #E2E8F0" }}
-            />
+            <>
+              {/* Draggable Divider Handle */}
+              <div
+                onMouseDown={handleRsiDividerMouseDown}
+                style={{
+                  width: "100%",
+                  height: "8px",
+                  backgroundColor: isDraggingRsiDivider ? "#E01F2E" : "#F8FAFC",
+                  borderTop: "1px solid #E2E8F0",
+                  borderBottom: "1px solid #E2E8F0",
+                  cursor: "row-resize",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  transition: isDraggingRsiDivider ? "none" : "background-color 0.15s ease",
+                  zIndex: 20,
+                  userSelect: "none",
+                }}
+                onMouseEnter={(e) => {
+                  if (!isDraggingRsiDivider) e.currentTarget.style.backgroundColor = "#E2E8F0";
+                }}
+                onMouseLeave={(e) => {
+                  if (!isDraggingRsiDivider) e.currentTarget.style.backgroundColor = "#F8FAFC";
+                }}
+                title="Drag vertically to resize RSI panel"
+              >
+                <div
+                  style={{
+                    width: "36px",
+                    height: "3px",
+                    borderRadius: "2px",
+                    backgroundColor: isDraggingRsiDivider ? "#FFFFFF" : "#94A3B8",
+                    pointerEvents: "none",
+                  }}
+                />
+              </div>
+
+              {/* Dedicated RSI Panel */}
+              <div
+                style={{
+                  width: "100%",
+                  height: `${rsiPanelHeight}px`,
+                  minHeight: "120px",
+                  maxHeight: "500px",
+                  flexShrink: 0,
+                  position: "relative",
+                  background: "#FFFFFF",
+                }}
+              >
+                {/* TradingView-style top-left indicator header */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "8px",
+                    left: "14px",
+                    zIndex: 10,
+                    pointerEvents: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    fontSize: "12px",
+                    fontFamily: "Satoshi, -apple-system, BlinkMacSystemFont, sans-serif",
+                    userSelect: "none",
+                    background: "rgba(255, 255, 255, 0.9)",
+                    backdropFilter: "blur(4px)",
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    border: "1px solid rgba(226, 232, 240, 0.7)",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                  }}
+                >
+                  <span style={{ fontWeight: 700, color: "#334155" }}>
+                    RSI ({indicatorSettings.rsi.period}, SMA {indicatorSettings.rsi.smoothingLength})
+                  </span>
+                  <span style={{ fontWeight: 700, color: indicatorSettings.rsi.color || "#7E57C2" }}>
+                    {(hoveredRsiPoint?.rsi ?? latestRsiPoint?.rsi) !== undefined
+                      ? (hoveredRsiPoint?.rsi ?? latestRsiPoint?.rsi)?.toFixed(2)
+                      : "—"}
+                  </span>
+                  <span style={{ fontWeight: 700, color: indicatorSettings.rsi.maColor || "#FF9800" }}>
+                    {(hoveredRsiPoint?.ma ?? latestRsiPoint?.ma) !== undefined
+                      ? (hoveredRsiPoint?.ma ?? latestRsiPoint?.ma)?.toFixed(2)
+                      : "—"}
+                  </span>
+                </div>
+
+                <div
+                  ref={rsiContainerRef}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              </div>
+            </>
           )}
 
           {chartReady && candleSeriesRef.current && chartRef.current && (
