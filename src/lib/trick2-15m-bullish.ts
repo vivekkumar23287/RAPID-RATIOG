@@ -150,6 +150,128 @@ export function evaluate15mBullish3CandleGap(
   };
 }
 
+export interface BullishGapSignal {
+  signal: "BULLISH";
+  gap: number;
+  candle1High: number;
+  candle3Low: number;
+  candleTime: number;
+}
+
+/**
+ * Detect bullish 3-candle gap (`[-1] 15 minute Low > [-3] 15 minute High`).
+ * Derives candle completeness from exchange-aligned IST timestamps when `isComplete` is omitted.
+ */
+export function detectBullishGap(
+  candles: Candle15m[],
+  options: Evaluate15mOptions = {}
+): BullishGapSignal | null {
+  const evaluated = evaluate15mBullish3CandleGap(candles, options);
+  if (!evaluated || !evaluated.bullish) return null;
+
+  return {
+    signal: "BULLISH",
+    gap: Number((evaluated.candle3.low - evaluated.candle1.high).toFixed(4)),
+    candle1High: evaluated.candle1.high,
+    candle3Low: evaluated.candle3.low,
+    candleTime: evaluated.candle3.timestamp,
+  };
+}
+
+/**
+ * Scan the full NSE single-stock Futures universe using Yahoo Finance 15m OHLC candles
+ * with controlled concurrency, timeouts, and retries.
+ */
+export async function scanFuturesUniverse15mBullishOHLC(
+  universe: Array<{ nse_symbol: string; company_name: string; yahoo_symbol: string }>,
+  options: {
+    nowMs?: number;
+    finalizationDelayMs?: number;
+    tradingDateIST?: string;
+    concurrency?: number;
+  } = {}
+): Promise<{
+  matches: Array<{
+    nse_symbol: string;
+    company_name: string;
+    signal: BullishGapSignal;
+  }>;
+  scannedCount: number;
+  failedSymbols: string[];
+}> {
+  const nowMs = options.nowMs ?? Date.now();
+  const concurrency = options.concurrency ?? 12;
+  const matches: Array<{ nse_symbol: string; company_name: string; signal: BullishGapSignal }> = [];
+  const failedSymbols: string[] = [];
+
+  for (let i = 0; i < universe.length; i += concurrency) {
+    const batch = universe.slice(i, i + concurrency);
+    await Promise.all(
+      batch.map(async (item) => {
+        try {
+          const candles = await retryWithBackoff(
+            async () => {
+              const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.yahoo_symbol)}?interval=15m&range=5d`;
+              const res = await fetch(url, {
+                headers: { "User-Agent": "Mozilla/5.0" },
+                signal: AbortSignal.timeout(8000),
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              const json = await res.json();
+              const result = json?.chart?.result?.[0];
+              if (!result?.timestamp || !result?.indicators?.quote?.[0]) {
+                throw new Error("Missing chart data");
+              }
+              const ts: number[] = result.timestamp;
+              const q = result.indicators.quote[0];
+              const parsed: Candle15m[] = [];
+              for (let idx = 0; idx < ts.length; idx++) {
+                if (
+                  q.open[idx] != null &&
+                  q.high[idx] != null &&
+                  q.low[idx] != null &&
+                  q.close[idx] != null
+                ) {
+                  parsed.push({
+                    timestamp: ts[idx],
+                    open: q.open[idx],
+                    high: q.high[idx],
+                    low: q.low[idx],
+                    close: q.close[idx],
+                  });
+                }
+              }
+              return parsed;
+            },
+            { maxAttempts: 2, baseDelayMs: 250 }
+          );
+
+          const signal = detectBullishGap(candles, {
+            nowMs,
+            finalizationDelayMs: options.finalizationDelayMs,
+            tradingDateIST: options.tradingDateIST,
+          });
+          if (signal) {
+            matches.push({
+              nse_symbol: item.nse_symbol,
+              company_name: item.company_name,
+              signal,
+            });
+          }
+        } catch {
+          failedSymbols.push(item.nse_symbol);
+        }
+      })
+    );
+  }
+
+  return {
+    matches: deduplicateBySymbol(matches),
+    scannedCount: universe.length,
+    failedSymbols,
+  };
+}
+
 /**
  * Check if a date/time is an eligible 15-minute completed-candle scan window
  * on an NSE trading day (supports special sessions via `specialSessions` set).

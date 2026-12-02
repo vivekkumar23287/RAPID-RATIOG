@@ -13,7 +13,13 @@ import {
   formatISTDateAndTime,
   ScanExecutionGuard,
   retryWithBackoff,
+  scanFuturesUniverse15mBullishOHLC,
 } from "./trick2-15m-bullish";
+import {
+  getNSEFuturesUniverse,
+  isSingleStockFuture,
+  normalizeNseSymbol,
+} from "./nse-futures-universe";
 
 const trick2ScanGuard = new ScanExecutionGuard();
 
@@ -413,14 +419,17 @@ export async function run3CGapScan(options: {
       const parseAndDedupe = (
         rawItems: ChartinkRawItem[],
         dir: "BULLISH" | "BEARISH",
-        tf: "15m" | "1h"
+        tf: "15m" | "1h",
+        excludeIndexFutures = false
       ): ThreeCandleGapRecord[] => {
         const seen = new Set<string>();
         const records: ThreeCandleGapRecord[] = [];
         for (const item of rawItems) {
-          const sym = (item.nsecode || item.name || "").trim().toUpperCase();
+          const sym = normalizeNseSymbol(item.nsecode || item.name || "");
+          if (!sym) continue;
+          if (excludeIndexFutures && !isSingleStockFuture(sym)) continue;
           const companyName = (item.name || sym).trim();
-          if (sym && !seen.has(sym)) {
+          if (!seen.has(sym)) {
             seen.add(sym);
             records.push({
               company_name: companyName,
@@ -470,19 +479,54 @@ export async function run3CGapScan(options: {
         }
       };
 
-      // Step 1: Execute Scanner 1 — 15-Minute Bullish on Chartink
+      // Step 1: Execute Scanner 1 — 15-Minute Bullish on Chartink (all single-stock NSE Futures, excluding index futures)
       const res15Up = await executeScanner(
         trick2Scanners.bullish15m.name,
         trick2Scanners.bullish15m.clause
       );
-      const m15UpStatus: "SUCCESS" | "STALE" | "FAILED" = res15Up.success
-        ? "SUCCESS"
-        : prevSnapshot
-          ? "STALE"
-          : "FAILED";
-      const m15Up = res15Up.success
-        ? parseAndDedupe(res15Up.data || [], "BULLISH", "15m")
-        : (prevSnapshot?.m15Up || []);
+
+      let m15UpStatus: "SUCCESS" | "STALE" | "FAILED";
+      let m15Up: ThreeCandleGapRecord[];
+      let m15UpError = res15Up.error;
+
+      if (res15Up.success) {
+        m15UpStatus = "SUCCESS";
+        m15Up = parseAndDedupe(res15Up.data || [], "BULLISH", "15m", true);
+        // Periodically refresh full NSE Futures universe in background
+        getNSEFuturesUniverse().catch(() => {});
+      } else {
+        // Fallback: scan full ~218-stock NSE single-stock Futures universe via OHLC completed candles
+        const universe = await getNSEFuturesUniverse();
+        if (universe.length > 0) {
+          const ohlcScan = await scanFuturesUniverse15mBullishOHLC(universe);
+          // Require at least 80% of the Futures universe to succeed before atomic replacement
+          if (ohlcScan.failedSymbols.length <= Math.floor(universe.length * 0.2)) {
+            m15UpStatus = "SUCCESS";
+            m15UpError = undefined;
+            m15Up = ohlcScan.matches.map((m) => ({
+              company_name: m.company_name,
+              nse_symbol: m.nse_symbol,
+              direction: "BULLISH",
+              timeframe: "15m",
+              candle3_close_time: nowIST,
+              added_at: nowIST,
+              trading_date: tradingDate,
+              status: "CONFIRMED",
+              data_source: "NSE Futures OHLC",
+              price: m.signal.candle3Low,
+              change_percent: null,
+              is_new: true,
+            }));
+          } else {
+            m15UpStatus = prevSnapshot ? "STALE" : "FAILED";
+            m15Up = prevSnapshot?.m15Up || [];
+            m15UpError = `Incomplete OHLC scan (${ohlcScan.failedSymbols.length}/${universe.length} failed)`;
+          }
+        } else {
+          m15UpStatus = prevSnapshot ? "STALE" : "FAILED";
+          m15Up = prevSnapshot?.m15Up || [];
+        }
+      }
 
       await delay(250);
 
@@ -533,7 +577,7 @@ export async function run3CGapScan(options: {
           h1Down: res1hDown.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
         },
         errors: {
-          m15Up: res15Up.success ? undefined : res15Up.error,
+          m15Up: m15UpError,
           m15Down: res15Down.success ? undefined : res15Down.error,
           h1Up: res1hUp.success ? undefined : res1hUp.error,
           h1Down: res1hDown.success ? undefined : res1hDown.error,

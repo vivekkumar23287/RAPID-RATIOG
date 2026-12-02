@@ -2,12 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluate15mBullish3CandleGap,
+  detectBullishGap,
   isEligible15mScanTime,
   deduplicateBySymbol,
   ScanExecutionGuard,
   retryWithBackoff,
   type Candle15m,
 } from "../src/lib/trick2-15m-bullish";
+import {
+  isSingleStockFuture,
+  normalizeNseSymbol,
+  toYahooSymbol,
+} from "../src/lib/nse-futures-universe";
 
 // Helper to create IST timestamp for 2026-12-02 (Wednesday, trading day)
 function istTs(dateStr: string, hh: number, mm: number): number {
@@ -209,4 +215,29 @@ test("11. API failure and retry handling via retryWithBackoff", async () => {
     ),
     /Persistent failure/
   );
+});
+
+test("12. detectBullishGap return shape & NSE single-stock Futures universe normalization", () => {
+  const nowMs = istTs("2026-12-02", 10, 5) * 1000;
+  const candles: Candle15m[] = [
+    { timestamp: istTs("2026-12-02", 9, 15), open: 990, high: 1000, low: 985, close: 995 },
+    { timestamp: istTs("2026-12-02", 9, 30), open: 1005, high: 1150, low: 1002, close: 1140 },
+    { timestamp: istTs("2026-12-02", 9, 45), open: 1210, high: 1250, low: 1200, close: 1205 },
+  ];
+
+  const sig = detectBullishGap(candles, { nowMs, tradingDateIST: "2026-12-02" });
+  assert.ok(sig);
+  assert.equal(sig.signal, "BULLISH");
+  assert.equal(sig.gap, 200);
+  assert.equal(sig.candle1High, 1000);
+  assert.equal(sig.candle3Low, 1200);
+
+  // Exclude index futures, allow non-NIFTY50 single-stock Futures
+  assert.equal(isSingleStockFuture("NIFTY"), false);
+  assert.equal(isSingleStockFuture("BANKNIFTY"), false);
+  assert.equal(isSingleStockFuture("FINNIFTY"), false);
+  assert.equal(isSingleStockFuture("DIXON"), true);
+  assert.equal(isSingleStockFuture("FORCEMOT"), true);
+  assert.equal(normalizeNseSymbol(" m&m.ns "), "M&M");
+  assert.equal(toYahooSymbol("M&M"), "M&M.NS");
 });

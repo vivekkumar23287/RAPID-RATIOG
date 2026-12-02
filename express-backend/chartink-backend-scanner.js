@@ -274,13 +274,17 @@ async function runChartink3CBackendScan() {
       hour12: true,
     }).format(new Date());
 
-    const normalizeAndDedupe = (items, dir, tf) => {
+    const INDEX_FUTURES = new Set(['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'NIFTYNXT50', 'INDIAVIX', 'SENSEX', 'BANKEX', 'NIFTY50']);
+
+    const normalizeAndDedupe = (items, dir, tf, excludeIndexFutures = false) => {
       if (!Array.isArray(items)) return [];
       const seen = new Set();
       const out = [];
       for (const item of items) {
-        const sym = (item.nsecode || item.name || '').trim().toUpperCase();
-        if (sym && !seen.has(sym)) {
+        const sym = (item.nsecode || item.name || '').trim().toUpperCase().replace(/\.NS$/i, '');
+        if (!sym) continue;
+        if (excludeIndexFutures && INDEX_FUTURES.has(sym)) continue;
+        if (!seen.has(sym)) {
           seen.add(sym);
           out.push({
             company_name: (item.name || sym).trim(),
@@ -301,7 +305,7 @@ async function runChartink3CBackendScan() {
       return out;
     };
 
-    const m15Up = r15Up !== null ? normalizeAndDedupe(r15Up, 'BULLISH', '15m') : null;
+    const m15Up = r15Up !== null ? normalizeAndDedupe(r15Up, 'BULLISH', '15m', true) : null;
     const m15Down = r15Down !== null ? normalizeAndDedupe(r15Down, 'BEARISH', '15m') : null;
     const h1Up = r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h') : null;
     const h1Down = r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h') : null;
