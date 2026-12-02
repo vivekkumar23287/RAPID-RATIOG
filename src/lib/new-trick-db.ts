@@ -37,6 +37,14 @@ export interface ThreeCandleGapRecord {
   is_new?: boolean;
 }
 
+export interface Trick2ScannerMeta {
+  status: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
+  lastScannedAtIST?: string;
+  latestCandleTime?: string;
+  evaluatedCount?: number;
+  error?: string;
+}
+
 export interface Trick2SnapshotData {
   tradingDate: string;
   updatedAt: string;
@@ -50,6 +58,12 @@ export interface Trick2SnapshotData {
     m15Down: "SUCCESS" | "STALE" | "FAILED";
     h1Up: "SUCCESS" | "STALE" | "FAILED";
     h1Down: "SUCCESS" | "STALE" | "FAILED";
+  };
+  scannerMeta?: {
+    m15Up?: Trick2ScannerMeta;
+    m15Down?: Trick2ScannerMeta;
+    h1Up?: Trick2ScannerMeta;
+    h1Down?: Trick2ScannerMeta;
   };
   errors?: {
     m15Up?: string;
@@ -692,6 +706,12 @@ export async function get3CGapSignals(params: {
   lastScannedAtIST?: string;
   m15UpStatus?: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
   m15UpError?: string;
+  scannerMeta?: {
+    m15Up: Trick2ScannerMeta;
+    m15Down: Trick2ScannerMeta;
+    h1Up: Trick2ScannerMeta;
+    h1Down: Trick2ScannerMeta;
+  };
   m15Up: ThreeCandleGapRecord[];
   m15Down: ThreeCandleGapRecord[];
   h1Up: ThreeCandleGapRecord[];
@@ -727,6 +747,25 @@ export async function get3CGapSignals(params: {
     const lastScannedAtIST =
       currentSnapshot.lastScannedAtIST || formatISTTimestampHHMMSS(currentSnapshot.updatedAt);
 
+    const m15Up = dedupeRecords(currentSnapshot.m15Up || []);
+    const m15Down = dedupeRecords(currentSnapshot.m15Down || []);
+    const h1Up = dedupeRecords(currentSnapshot.h1Up || []);
+    const h1Down = dedupeRecords(currentSnapshot.h1Down || []);
+
+    const buildMeta = (
+      key: "m15Up" | "m15Down" | "h1Up" | "h1Down",
+      items: ThreeCandleGapRecord[]
+    ): Trick2ScannerMeta => {
+      const existing = currentSnapshot.scannerMeta?.[key];
+      return {
+        status: existing?.status || currentSnapshot.status?.[key] || "SUCCESS",
+        lastScannedAtIST: existing?.lastScannedAtIST || lastScannedAtIST,
+        latestCandleTime: existing?.latestCandleTime || items[0]?.candle3_close_time,
+        evaluatedCount: existing?.evaluatedCount,
+        error: existing?.error || currentSnapshot.errors?.[key],
+      };
+    };
+
     return {
       date: targetDate,
       isToday,
@@ -734,10 +773,16 @@ export async function get3CGapSignals(params: {
       lastScannedAtIST,
       m15UpStatus,
       m15UpError: currentSnapshot.errors?.m15Up,
-      m15Up: dedupeRecords(currentSnapshot.m15Up || []),
-      m15Down: dedupeRecords(currentSnapshot.m15Down || []),
-      h1Up: dedupeRecords(currentSnapshot.h1Up || []),
-      h1Down: dedupeRecords(currentSnapshot.h1Down || []),
+      scannerMeta: {
+        m15Up: buildMeta("m15Up", m15Up),
+        m15Down: buildMeta("m15Down", m15Down),
+        h1Up: buildMeta("h1Up", h1Up),
+        h1Down: buildMeta("h1Down", h1Down),
+      },
+      m15Up,
+      m15Down,
+      h1Up,
+      h1Down,
     };
   }
 
@@ -761,13 +806,20 @@ export async function get3CGapSignals(params: {
         .filter(Boolean)
         .sort()
         .at(-1);
+      const scannedTime = formatISTTimestampHHMMSS(latestUpdated);
 
       return {
         date: targetDate,
         isToday,
         isPending: false,
-        lastScannedAtIST: formatISTTimestampHHMMSS(latestUpdated),
+        lastScannedAtIST: scannedTime,
         m15UpStatus: "SUCCESS",
+        scannerMeta: {
+          m15Up: { status: "SUCCESS", lastScannedAtIST: scannedTime, latestCandleTime: m15Up[0]?.candle3_close_time },
+          m15Down: { status: "SUCCESS", lastScannedAtIST: scannedTime, latestCandleTime: m15Down[0]?.candle3_close_time },
+          h1Up: { status: "SUCCESS", lastScannedAtIST: scannedTime, latestCandleTime: h1Up[0]?.candle3_close_time },
+          h1Down: { status: "SUCCESS", lastScannedAtIST: scannedTime, latestCandleTime: h1Down[0]?.candle3_close_time },
+        },
         m15Up,
         m15Down,
         h1Up,
@@ -786,6 +838,12 @@ export async function get3CGapSignals(params: {
       isToday: true,
       isPending: true,
       m15UpStatus: "PENDING",
+      scannerMeta: {
+        m15Up: { status: "PENDING" },
+        m15Down: { status: "PENDING" },
+        h1Up: { status: "PENDING" },
+        h1Down: { status: "PENDING" },
+      },
       m15Up: [],
       m15Down: [],
       h1Up: [],

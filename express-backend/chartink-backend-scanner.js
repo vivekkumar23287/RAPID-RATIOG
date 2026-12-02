@@ -306,9 +306,9 @@ async function runChartink3CBackendScan() {
     };
 
     const m15Up = r15Up !== null ? normalizeAndDedupe(r15Up, 'BULLISH', '15m', true) : null;
-    const m15Down = r15Down !== null ? normalizeAndDedupe(r15Down, 'BEARISH', '15m') : null;
-    const h1Up = r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h') : null;
-    const h1Down = r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h') : null;
+    const m15Down = r15Down !== null ? normalizeAndDedupe(r15Down, 'BEARISH', '15m', true) : null;
+    const h1Up = r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h', true) : null;
+    const h1Down = r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h', true) : null;
 
     // 1. Atomically replace current snapshot in Neon DB (even when count is 0)
     const replaceCurrent = async (scannerId, records) => {

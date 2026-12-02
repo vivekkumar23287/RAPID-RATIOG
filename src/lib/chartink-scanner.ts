@@ -7,6 +7,7 @@ import {
   GapSignalRecord,
   ThreeCandleGapRecord,
   Trick2SnapshotData,
+  Trick2ScannerMeta,
 } from "./new-trick-db";
 import { getISTMarketTime } from "./nse-calendar";
 import {
@@ -15,6 +16,10 @@ import {
   retryWithBackoff,
   scanFuturesUniverse15mBullishOHLC,
 } from "./trick2-15m-bullish";
+import {
+  scanFuturesUniverse15mBearishOHLC,
+  scanFuturesUniverse1hOHLC,
+} from "./trick2-remaining-scanners";
 import {
   getNSEFuturesUniverse,
   isSingleStockFuture,
@@ -381,6 +386,12 @@ export async function run3CGapScan(options: {
   lastScannedAtIST?: string;
   m15UpStatus?: "SUCCESS" | "STALE" | "FAILED";
   m15UpError?: string;
+  scannerMeta?: {
+    m15Up: Trick2ScannerMeta;
+    m15Down: Trick2ScannerMeta;
+    h1Up: Trick2ScannerMeta;
+    h1Down: Trick2ScannerMeta;
+  };
   m15Up: ThreeCandleGapRecord[];
   m15Down: ThreeCandleGapRecord[];
   h1Up: ThreeCandleGapRecord[];
@@ -530,14 +541,45 @@ export async function run3CGapScan(options: {
 
       await delay(250);
 
-      // Step 2: Execute Scanner 2 — 15-Minute Bearish on Chartink
+      // Step 2: Execute Scanner 2 — 15-Minute Bearish on Chartink (all single-stock NSE Futures, excluding index futures)
       const res15Down = await executeScanner(
         trick2Scanners.bearish15m.name,
         trick2Scanners.bearish15m.clause
       );
-      const m15Down = res15Down.success
-        ? parseAndDedupe(res15Down.data || [], "BEARISH", "15m")
-        : (prevSnapshot?.m15Down || []);
+      let m15DownStatus: "SUCCESS" | "STALE" | "FAILED" = res15Down.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED");
+      let m15DownError = res15Down.error;
+      let m15Down: ThreeCandleGapRecord[];
+
+      if (res15Down.success) {
+        m15Down = parseAndDedupe(res15Down.data || [], "BEARISH", "15m", true);
+      } else {
+        const universe = await getNSEFuturesUniverse();
+        if (universe.length > 0) {
+          const ohlc15Down = await scanFuturesUniverse15mBearishOHLC(universe);
+          if (ohlc15Down.failedSymbols.length <= Math.floor(universe.length * 0.2)) {
+            m15DownStatus = "SUCCESS";
+            m15DownError = undefined;
+            m15Down = ohlc15Down.matches.map((m) => ({
+              company_name: m.company_name,
+              nse_symbol: m.nse_symbol,
+              direction: "BEARISH",
+              timeframe: "15m",
+              candle3_close_time: nowIST,
+              added_at: nowIST,
+              trading_date: tradingDate,
+              status: "CONFIRMED",
+              data_source: "NSE Futures OHLC",
+              price: null,
+              change_percent: null,
+              is_new: true,
+            }));
+          } else {
+            m15Down = prevSnapshot?.m15Down || [];
+          }
+        } else {
+          m15Down = prevSnapshot?.m15Down || [];
+        }
+      }
 
       await delay(250);
 
@@ -546,8 +588,10 @@ export async function run3CGapScan(options: {
         trick2Scanners.bullish1h.name,
         trick2Scanners.bullish1h.clause
       );
-      const h1Up = res1hUp.success
-        ? parseAndDedupe(res1hUp.data || [], "BULLISH", "1h")
+      let h1UpStatus: "SUCCESS" | "STALE" | "FAILED" = res1hUp.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED");
+      let h1UpError = res1hUp.error;
+      let h1Up: ThreeCandleGapRecord[] = res1hUp.success
+        ? parseAndDedupe(res1hUp.data || [], "BULLISH", "1h", true)
         : (prevSnapshot?.h1Up || []);
 
       await delay(250);
@@ -557,48 +601,125 @@ export async function run3CGapScan(options: {
         trick2Scanners.bearish1h.name,
         trick2Scanners.bearish1h.clause
       );
-      const h1Down = res1hDown.success
-        ? parseAndDedupe(res1hDown.data || [], "BEARISH", "1h")
+      let h1DownStatus: "SUCCESS" | "STALE" | "FAILED" = res1hDown.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED");
+      let h1DownError = res1hDown.error;
+      let h1Down: ThreeCandleGapRecord[] = res1hDown.success
+        ? parseAndDedupe(res1hDown.data || [], "BEARISH", "1h", true)
         : (prevSnapshot?.h1Down || []);
+
+      // If either 1h Chartink scanner failed, run shared 1h OHLC fallback across full NSE Futures universe
+      if (!res1hUp.success || !res1hDown.success) {
+        const universe = await getNSEFuturesUniverse();
+        if (universe.length > 0) {
+          const ohlc1h = await scanFuturesUniverse1hOHLC(universe);
+          if (ohlc1h.failedSymbols.length <= Math.floor(universe.length * 0.2)) {
+            if (!res1hUp.success) {
+              h1UpStatus = "SUCCESS";
+              h1UpError = undefined;
+              h1Up = ohlc1h.bullishMatches.map((m) => ({
+                company_name: m.company_name,
+                nse_symbol: m.nse_symbol,
+                direction: "BULLISH",
+                timeframe: "1h",
+                candle3_close_time: nowIST,
+                added_at: nowIST,
+                trading_date: tradingDate,
+                status: "CONFIRMED",
+                data_source: "NSE Futures OHLC",
+                price: null,
+                change_percent: null,
+                is_new: true,
+              }));
+            }
+            if (!res1hDown.success) {
+              h1DownStatus = "SUCCESS";
+              h1DownError = undefined;
+              h1Down = ohlc1h.bearishMatches.map((m) => ({
+                company_name: m.company_name,
+                nse_symbol: m.nse_symbol,
+                direction: "BEARISH",
+                timeframe: "1h",
+                candle3_close_time: nowIST,
+                added_at: nowIST,
+                trading_date: tradingDate,
+                status: "CONFIRMED",
+                data_source: "NSE Futures OHLC",
+                price: null,
+                change_percent: null,
+                is_new: true,
+              }));
+            }
+          }
+        }
+      }
+
+      const scannerMeta = {
+        m15Up: {
+          status: m15UpStatus,
+          lastScannedAtIST: m15UpStatus === "SUCCESS" ? lastScannedAtIST : prevSnapshot?.scannerMeta?.m15Up?.lastScannedAtIST,
+          latestCandleTime: nowIST,
+          error: m15UpError,
+        },
+        m15Down: {
+          status: m15DownStatus,
+          lastScannedAtIST: m15DownStatus === "SUCCESS" ? lastScannedAtIST : prevSnapshot?.scannerMeta?.m15Down?.lastScannedAtIST,
+          latestCandleTime: nowIST,
+          error: m15DownError,
+        },
+        h1Up: {
+          status: h1UpStatus,
+          lastScannedAtIST: h1UpStatus === "SUCCESS" ? lastScannedAtIST : prevSnapshot?.scannerMeta?.h1Up?.lastScannedAtIST,
+          latestCandleTime: nowIST,
+          error: h1UpError,
+        },
+        h1Down: {
+          status: h1DownStatus,
+          lastScannedAtIST: h1DownStatus === "SUCCESS" ? lastScannedAtIST : prevSnapshot?.scannerMeta?.h1Down?.lastScannedAtIST,
+          latestCandleTime: nowIST,
+          error: h1DownError,
+        },
+      };
 
       // Save current active snapshot (Current Chartink Matches)
       const currentSnapshot: Trick2SnapshotData = {
         tradingDate,
         updatedAt: new Date().toISOString(),
-        lastScannedAtIST: res15Up.success ? lastScannedAtIST : prevSnapshot?.lastScannedAtIST,
+        lastScannedAtIST: m15UpStatus === "SUCCESS" ? lastScannedAtIST : prevSnapshot?.lastScannedAtIST,
         m15Up,
         m15Down,
         h1Up,
         h1Down,
         status: {
           m15Up: m15UpStatus,
-          m15Down: res15Down.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
-          h1Up: res1hUp.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
-          h1Down: res1hDown.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
+          m15Down: m15DownStatus,
+          h1Up: h1UpStatus,
+          h1Down: h1DownStatus,
         },
+        scannerMeta,
         errors: {
           m15Up: m15UpError,
-          m15Down: res15Down.success ? undefined : res15Down.error,
-          h1Up: res1hUp.success ? undefined : res1hUp.error,
-          h1Down: res1hDown.success ? undefined : res1hDown.error,
+          m15Down: m15DownError,
+          h1Up: h1UpError,
+          h1Down: h1DownError,
         },
       };
 
       await save3CCurrentSnapshot(currentSnapshot);
 
-      console.log(`\nTRICK 2 SCANNER 1 — 15M BULLISH (${lastScannedAtIST})`);
-      console.log(`Chartink returned: ${res15Up.data?.length || 0} companies | Status: ${m15UpStatus}`);
-      console.log(`Backend parsed: ${m15Up.length} companies`);
+      console.log(`\nTRICK 2 SCAN SUMMARY (${lastScannedAtIST})`);
+      console.log(`15m Bullish: ${m15Up.length} (${m15UpStatus}) | 15m Bearish: ${m15Down.length} (${m15DownStatus})`);
+      console.log(`1h Bullish: ${h1Up.length} (${h1UpStatus}) | 1h Bearish: ${h1Down.length} (${h1DownStatus})`);
 
       const durationMs = Date.now() - startMs;
       console.log(`[CHARTINK-3C] Completed 4-scanner sequence in ${durationMs}ms`);
 
       return {
-        success: res15Up.success || res15Down.success || res1hUp.success || res1hDown.success,
+        success: m15UpStatus === "SUCCESS" || m15DownStatus === "SUCCESS" || h1UpStatus === "SUCCESS" || h1DownStatus === "SUCCESS",
         tradingDate,
         lastScannedAtIST: currentSnapshot.lastScannedAtIST,
         m15UpStatus,
         m15UpError: currentSnapshot.errors?.m15Up,
+        scannerMeta,
         m15Up,
         m15Down,
         h1Up,

@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
       m15UpLastScannedAt: t2Results.lastScannedAtIST || null,
       m15UpStatus: t2Results.m15UpStatus || (t2Results.isPending ? "PENDING" : "SUCCESS"),
       m15UpError: t2Results.m15UpError || null,
+      scannerMeta: t2Results.scannerMeta || null,
       // Trick 1
       gapUps: t1Results.gapUps.map((s) => ({
         company_name: s.company_name,

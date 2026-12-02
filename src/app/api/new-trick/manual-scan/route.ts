@@ -23,11 +23,12 @@ export async function POST(req: NextRequest) {
     const gapUps = updatedT1.gapUps.length > 0 ? updatedT1.gapUps : t1Outcome.gapUps;
     const gapDowns = updatedT1.gapDowns.length > 0 ? updatedT1.gapDowns : t1Outcome.gapDowns;
 
-    // For Trick 2, always use the fresh scan outcome when succeeded (even if 0 matches!)
-    const m15Up = t2Outcome.m15UpStatus === "SUCCESS" ? t2Outcome.m15Up : updatedT2.m15Up;
-    const m15Down = t2Outcome.m15Down.length > 0 ? t2Outcome.m15Down : updatedT2.m15Down;
-    const h1Up = t2Outcome.h1Up.length > 0 ? t2Outcome.h1Up : updatedT2.h1Up;
-    const h1Down = t2Outcome.h1Down.length > 0 ? t2Outcome.h1Down : updatedT2.h1Down;
+    // For Trick 2, always use the fresh scan outcome when each scanner succeeded (even if 0 matches!)
+    const meta = t2Outcome.scannerMeta || updatedT2.scannerMeta;
+    const m15Up = meta?.m15Up?.status === "SUCCESS" ? t2Outcome.m15Up : updatedT2.m15Up;
+    const m15Down = meta?.m15Down?.status === "SUCCESS" ? t2Outcome.m15Down : updatedT2.m15Down;
+    const h1Up = meta?.h1Up?.status === "SUCCESS" ? t2Outcome.h1Up : updatedT2.h1Up;
+    const h1Down = meta?.h1Down?.status === "SUCCESS" ? t2Outcome.h1Down : updatedT2.h1Down;
 
     // Current IST time string
     const nowIST = new Date().toLocaleTimeString("en-US", {
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
       m15UpLastScannedAt: t2Outcome.lastScannedAtIST || updatedT2.lastScannedAtIST || null,
       m15UpStatus: t2Outcome.m15UpStatus || updatedT2.m15UpStatus || "SUCCESS",
       m15UpError: t2Outcome.m15UpError || updatedT2.m15UpError || null,
+      scannerMeta: meta || null,
       gapUps: gapUps.map((s) => ({
         company_name: s.company_name,
         nse_symbol: s.nse_symbol,

@@ -25,6 +25,7 @@ export default function NewTrickPage() {
   const [m15UpLastScannedAt, setM15UpLastScannedAt] = useState<string | null>(null);
   const [m15UpStatus, setM15UpStatus] = useState<"SUCCESS" | "STALE" | "FAILED" | "PENDING">("PENDING");
   const [m15UpError, setM15UpError] = useState<string | null>(null);
+  const [scannerMeta, setScannerMeta] = useState<Record<string, { status?: "SUCCESS" | "STALE" | "FAILED" | "PENDING"; lastScannedAtIST?: string; latestCandleTime?: string; error?: string }>>({});
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,13 +56,14 @@ export default function NewTrickPage() {
           setIsPendingT1(!!data.isPendingT1);
 
           setM15Up(dedupeItems(data.m15Up || []));
-          setM15Down(data.m15Down || []);
-          setH1Up(data.h1Up || []);
-          setH1Down(data.h1Down || []);
+          setM15Down(dedupeItems(data.m15Down || []));
+          setH1Up(dedupeItems(data.h1Up || []));
+          setH1Down(dedupeItems(data.h1Down || []));
           setIsPendingT2(!!data.isPendingT2);
           setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
           setM15UpStatus(data.m15UpStatus || (data.isPendingT2 ? "PENDING" : "SUCCESS"));
           setM15UpError(data.m15UpError || null);
+          if (data.scannerMeta) setScannerMeta(data.scannerMeta);
 
           if (data.lastRefreshedAt) {
             setRefreshStatus(`Refreshed at ${data.lastRefreshedAt}`);
@@ -91,13 +93,14 @@ export default function NewTrickPage() {
               setGapDowns(data.gapDowns || []);
               setIsPendingT1(!!data.isPendingT1);
               setM15Up(dedupeItems(data.m15Up || []));
-              setM15Down(data.m15Down || []);
-              setH1Up(data.h1Up || []);
-              setH1Down(data.h1Down || []);
+              setM15Down(dedupeItems(data.m15Down || []));
+              setH1Up(dedupeItems(data.h1Up || []));
+              setH1Down(dedupeItems(data.h1Down || []));
               setIsPendingT2(!!data.isPendingT2);
               setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
               setM15UpStatus(data.m15UpStatus || (data.isPendingT2 ? "PENDING" : "SUCCESS"));
               setM15UpError(data.m15UpError || null);
+              if (data.scannerMeta) setScannerMeta(data.scannerMeta);
             }
           })
           .catch(() => {});
@@ -122,13 +125,14 @@ export default function NewTrickPage() {
         setIsPendingT1(false);
 
         setM15Up(dedupeItems(data.m15Up || []));
-        setM15Down(data.m15Down || []);
-        setH1Up(data.h1Up || []);
-        setH1Down(data.h1Down || []);
+        setM15Down(dedupeItems(data.m15Down || []));
+        setH1Up(dedupeItems(data.h1Up || []));
+        setH1Down(dedupeItems(data.h1Down || []));
         setIsPendingT2(false);
         setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
         setM15UpStatus(data.m15UpStatus || "SUCCESS");
         setM15UpError(data.m15UpError || null);
+        if (data.scannerMeta) setScannerMeta(data.scannerMeta);
 
         setRefreshStatus(`Refreshed at ${data.lastRefreshedAt}`);
       } else {
@@ -467,21 +471,24 @@ export default function NewTrickPage() {
               m15Down,
               "#EF4444",
               "rgba(239,68,68,0.08)",
-              isPendingT2
+              isPendingT2,
+              scannerMeta.m15Down
             )}
             {renderTableSection(
               "1-Hour Bullish",
               h1Up,
               "#10B981",
               "rgba(16,185,129,0.08)",
-              isPendingT2
+              isPendingT2,
+              scannerMeta.h1Up
             )}
             {renderTableSection(
               "1-Hour Bearish",
               h1Down,
               "#EF4444",
               "rgba(239,68,68,0.08)",
-              isPendingT2
+              isPendingT2,
+              scannerMeta.h1Down
             )}
           </div>
         </div>
