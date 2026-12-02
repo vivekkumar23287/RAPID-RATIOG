@@ -14,16 +14,16 @@ export async function GET(req: NextRequest) {
       get3CGapSignals({ date }),
     ]);
 
-    // If both Trick 1 and Trick 2 are completely empty, execute a quick initial live scan so first-time visitors immediately see data
+    // Trigger initial scan if Trick 1 is empty OR Trick 2 hasn't been scanned today yet (isPending)
     const t1Empty = t1Results.gapUps.length === 0 && t1Results.gapDowns.length === 0;
-    const t2Empty = t2Results.m15Up.length === 0 && t2Results.m15Down.length === 0 && t2Results.h1Up.length === 0 && t2Results.h1Down.length === 0;
+    const t2NeedsInitialScan = t2Results.isToday && t2Results.isPending;
 
-    if (t1Empty || t2Empty) {
+    if (t1Empty || t2NeedsInitialScan) {
       try {
         const { runFullChartinkScan, run3CGapScan } = await import("@/lib/chartink-scanner");
         const tasks: Promise<any>[] = [];
         if (t1Empty) tasks.push(runFullChartinkScan());
-        if (t2Empty) tasks.push(run3CGapScan());
+        if (t2NeedsInitialScan) tasks.push(run3CGapScan({ forceScan: false }));
         await Promise.allSettled(tasks);
 
         // Re-read populated records
@@ -50,6 +50,9 @@ export async function GET(req: NextRequest) {
       isToday: t1Results.isToday,
       isPendingT1: t1Results.isPending,
       isPendingT2: t2Results.isPending,
+      m15UpLastScannedAt: t2Results.lastScannedAtIST || null,
+      m15UpStatus: t2Results.m15UpStatus || (t2Results.isPending ? "PENDING" : "SUCCESS"),
+      m15UpError: t2Results.m15UpError || null,
       // Trick 1
       gapUps: t1Results.gapUps.map((s) => ({
         company_name: s.company_name,

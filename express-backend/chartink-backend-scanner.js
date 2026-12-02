@@ -9,6 +9,7 @@
 
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
 const { pool } = require('./scanner');
@@ -98,36 +99,52 @@ async function getChartinkSession() {
 }
 
 /**
- * Run a single screener query
+ * Run a single screener query with timeout and retry
  */
-async function queryScreener(clause, session) {
-  try {
-    const res = await fetch('https://chartink.com/screener/process', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'x-csrf-token': session.csrfToken,
-        'Cookie': session.cookies,
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-        'Accept': 'application/json, text/javascript, */*; q=0.01',
-        'X-Requested-With': 'XMLHttpRequest',
-        'Origin': 'https://chartink.com',
-        'Referer': 'https://chartink.com/screener'
-      },
-      body: new URLSearchParams({ scan_clause: clause }).toString()
-    });
+async function queryScreener(clause, session, maxAttempts = 3) {
+  let activeSession = session;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch('https://chartink.com/screener/process', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'x-csrf-token': activeSession.csrfToken,
+          'Cookie': activeSession.cookies,
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+          'Accept': 'application/json, text/javascript, */*; q=0.01',
+          'X-Requested-With': 'XMLHttpRequest',
+          'Origin': 'https://chartink.com',
+          'Referer': 'https://chartink.com/screener'
+        },
+        body: new URLSearchParams({ scan_clause: clause }).toString(),
+        signal: AbortSignal.timeout(8000)
+      });
 
-    if (!res.ok) {
-      console.warn(`[CHARTINK-BACKEND] Screener query returned HTTP ${res.status}`);
-      return null;
+      if (!res.ok) {
+        console.warn(`[CHARTINK-BACKEND] Screener query returned HTTP ${res.status} (attempt ${attempt}/${maxAttempts})`);
+        if ((res.status === 419 || res.status === 403) && attempt < maxAttempts) {
+          cachedSession = null;
+          const refreshed = await getChartinkSession();
+          if (refreshed) activeSession = refreshed;
+        }
+        if (attempt < maxAttempts) {
+          await new Promise(r => setTimeout(r, 350 * attempt));
+          continue;
+        }
+        return null;
+      }
+
+      const json = await res.json();
+      return Array.isArray(json?.data) ? json.data : [];
+    } catch (e) {
+      console.warn(`[CHARTINK-BACKEND] Query error (attempt ${attempt}/${maxAttempts}):`, e.message);
+      if (attempt < maxAttempts) {
+        await new Promise(r => setTimeout(r, 350 * attempt));
+      }
     }
-
-    const json = await res.json();
-    return Array.isArray(json?.data) ? json.data : [];
-  } catch (e) {
-    console.warn('[CHARTINK-BACKEND] Query error:', e.message);
-    return null;
   }
+  return null;
 }
 
 /**
@@ -214,61 +231,175 @@ async function runChartinkBackendScan() {
   }
 }
 
+let is3CScanRunning = false;
+const completed3CSlots = new Set();
+
 /**
- * Trick 2: Run 3-Candle Gap scans (15m & 1h)
+ * Trick 2: Run 3-Candle Gap scans (15m & 1h) with atomic current-snapshot replacement
  */
 async function runChartink3CBackendScan() {
   const ist = getISTDateParts();
   if (!ist.isTradingDay) return;
 
-  console.log(`[CHARTINK-3C CRON] 🚀 Starting 3-Candle Gap scan at ${ist.timeStr} IST...`);
+  const slotKey = `${ist.dateStr}_${ist.timeStr.slice(0, 5)}`;
+  if (is3CScanRunning) {
+    console.log('[CHARTINK-3C CRON] Skipping overlapping 3C scan (already running).');
+    return;
+  }
+  if (completed3CSlots.has(slotKey)) {
+    console.log(`[CHARTINK-3C CRON] Skipping duplicate 3C scan for slot ${slotKey}.`);
+    return;
+  }
 
-  const session = await getChartinkSession();
-  if (!session) return;
+  is3CScanRunning = true;
+  try {
+    console.log(`[CHARTINK-3C CRON] 🚀 Starting 3-Candle Gap scan at ${ist.timeStr} IST...`);
 
-  const [r15Up, r15Down, r1hUp, r1hDown] = await Promise.all([
-    queryScreener(CHARTINK_CLAUSE_3C_15M_BULLISH, session),
-    queryScreener(CHARTINK_CLAUSE_3C_15M_BEARISH, session),
-    queryScreener(CHARTINK_CLAUSE_3C_1H_BULLISH, session),
-    queryScreener(CHARTINK_CLAUSE_3C_1H_BEARISH, session)
-  ]);
+    const session = await getChartinkSession();
+    if (!session) return;
 
-  const candleTime = ist.timeStr.slice(0, 5) + ' IST';
-  const nowIST = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(new Date());
+    const [r15Up, r15Down, r1hUp, r1hDown] = await Promise.all([
+      queryScreener(CHARTINK_CLAUSE_3C_15M_BULLISH, session),
+      queryScreener(CHARTINK_CLAUSE_3C_15M_BEARISH, session),
+      queryScreener(CHARTINK_CLAUSE_3C_1H_BULLISH, session),
+      queryScreener(CHARTINK_CLAUSE_3C_1H_BEARISH, session)
+    ]);
 
-  const insertItems = async (items, dir, tf) => {
-    if (!items || !items.length) return;
-    for (const item of items) {
-      const sym = (item.nsecode || item.name || '').trim().toUpperCase();
-      if (!sym) continue;
+    const lastScannedAtIST = `${ist.timeStr} IST`;
+    const candleTime = ist.timeStr.slice(0, 5) + ' IST';
+    const nowIST = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(new Date());
+
+    const normalizeAndDedupe = (items, dir, tf) => {
+      if (!Array.isArray(items)) return [];
+      const seen = new Set();
+      const out = [];
+      for (const item of items) {
+        const sym = (item.nsecode || item.name || '').trim().toUpperCase();
+        if (sym && !seen.has(sym)) {
+          seen.add(sym);
+          out.push({
+            company_name: (item.name || sym).trim(),
+            nse_symbol: sym,
+            direction: dir,
+            timeframe: tf,
+            candle3_close_time: nowIST,
+            added_at: nowIST,
+            trading_date: ist.dateStr,
+            status: 'CONFIRMED',
+            data_source: 'Chartink Futures',
+            price: item.close ? Number(item.close) : null,
+            change_percent: item.per_chg ? Number(item.per_chg) : null,
+            is_new: true,
+          });
+        }
+      }
+      return out;
+    };
+
+    const m15Up = r15Up !== null ? normalizeAndDedupe(r15Up, 'BULLISH', '15m') : null;
+    const m15Down = r15Down !== null ? normalizeAndDedupe(r15Down, 'BEARISH', '15m') : null;
+    const h1Up = r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h') : null;
+    const h1Down = r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h') : null;
+
+    // 1. Atomically replace current snapshot in Neon DB (even when count is 0)
+    const replaceCurrent = async (scannerId, records) => {
+      if (records === null) return; // Skip replacing if this scanner failed
       try {
         await pool.query(
-          `INSERT INTO new_trick_3c_signals (
-            company_name, nse_symbol, direction, timeframe, candle3_close_time, trading_date, added_at, status, data_source, price, change_percent
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'CONFIRMED', 'Chartink Futures', $8, $9)
-          ON CONFLICT (nse_symbol, direction, timeframe, candle3_close_time, trading_date)
-          DO UPDATE SET company_name = EXCLUDED.company_name, price = EXCLUDED.price, change_percent = EXCLUDED.change_percent, scan_time = CURRENT_TIMESTAMP`,
-          [item.name || sym, sym, dir, tf, candleTime, ist.dateStr, nowIST, item.close ? Number(item.close) : null, item.per_chg ? Number(item.per_chg) : null]
+          `DELETE FROM new_trick_3c_current WHERE scanner_id = $1 AND trading_date = $2`,
+          [scannerId, ist.dateStr]
         );
+        for (const r of records) {
+          await pool.query(
+            `INSERT INTO new_trick_3c_current (
+              scanner_id, company_name, nse_symbol, direction, timeframe,
+              trading_date, candle3_close_time, status, data_source, price, change_percent
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'CURRENT', 'Chartink Futures', $8, $9)
+            ON CONFLICT (scanner_id, nse_symbol, trading_date)
+            DO UPDATE SET company_name = EXCLUDED.company_name, price = EXCLUDED.price, change_percent = EXCLUDED.change_percent, updated_at = CURRENT_TIMESTAMP`,
+            [scannerId, r.company_name, r.nse_symbol, r.direction, r.timeframe, ist.dateStr, nowIST, r.price, r.change_percent]
+          );
+        }
       } catch (e) {
-        console.warn(`[CHARTINK-3C CRON] Insert error for ${sym}:`, e.message);
+        console.warn(`[CHARTINK-3C CRON] Replace current error for ${scannerId}:`, e.message);
       }
+    };
+
+    await Promise.all([
+      replaceCurrent('bullish15m', m15Up),
+      replaceCurrent('bearish15m', m15Down),
+      replaceCurrent('bullish1h', h1Up),
+      replaceCurrent('bearish1h', h1Down),
+    ]);
+
+    // 2. Sync local current snapshot file (../data/new_trick_3c_current.json)
+    try {
+      const dataDir = path.resolve(__dirname, '../data');
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+      const snapPath = path.join(dataDir, 'new_trick_3c_current.json');
+      let prev = null;
+      if (fs.existsSync(snapPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+          if (parsed && parsed.tradingDate === ist.dateStr) prev = parsed;
+        } catch (_) {}
+      }
+      const snapshot = {
+        tradingDate: ist.dateStr,
+        updatedAt: new Date().toISOString(),
+        lastScannedAtIST: m15Up !== null ? lastScannedAtIST : prev?.lastScannedAtIST,
+        m15Up: m15Up !== null ? m15Up : (prev?.m15Up || []),
+        m15Down: m15Down !== null ? m15Down : (prev?.m15Down || []),
+        h1Up: h1Up !== null ? h1Up : (prev?.h1Up || []),
+        h1Down: h1Down !== null ? h1Down : (prev?.h1Down || []),
+        status: {
+          m15Up: m15Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
+          m15Down: m15Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
+          h1Up: h1Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
+          h1Down: h1Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
+        },
+      };
+      fs.writeFileSync(snapPath, JSON.stringify(snapshot, null, 2), 'utf8');
+    } catch (fsErr) {
+      console.warn('[CHARTINK-3C CRON] Local snapshot write warning:', fsErr.message);
     }
-  };
 
-  await Promise.all([
-    insertItems(r15Up, 'BULLISH', '15m'),
-    insertItems(r15Down, 'BEARISH', '15m'),
-    insertItems(r1hUp, 'BULLISH', '1h'),
-    insertItems(r1hDown, 'BEARISH', '1h')
-  ]);
+    // 3. Preserve cumulative history in new_trick_3c_signals
+    const insertItems = async (records) => {
+      if (!records || !records.length) return;
+      for (const r of records) {
+        try {
+          await pool.query(
+            `INSERT INTO new_trick_3c_signals (
+              company_name, nse_symbol, direction, timeframe, candle3_close_time, trading_date, added_at, status, data_source, price, change_percent
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'CONFIRMED', 'Chartink Futures', $8, $9)
+            ON CONFLICT (nse_symbol, direction, timeframe, candle3_close_time, trading_date)
+            DO UPDATE SET company_name = EXCLUDED.company_name, price = EXCLUDED.price, change_percent = EXCLUDED.change_percent, scan_time = CURRENT_TIMESTAMP`,
+            [r.company_name, r.nse_symbol, r.direction, r.timeframe, candleTime, ist.dateStr, nowIST, r.price, r.change_percent]
+          );
+        } catch (e) {
+          console.warn(`[CHARTINK-3C CRON] History insert error for ${r.nse_symbol}:`, e.message);
+        }
+      }
+    };
 
-  console.log(`[CHARTINK-3C CRON] ✅ 3C Scan complete: 15m Up=${r15Up?.length || 0}, 15m Down=${r15Down?.length || 0}, 1h Up=${r1hUp?.length || 0}, 1h Down=${r1hDown?.length || 0}`);
+    await Promise.all([
+      insertItems(m15Up),
+      insertItems(m15Down),
+      insertItems(h1Up),
+      insertItems(h1Down)
+    ]);
+
+    completed3CSlots.add(slotKey);
+    console.log(`[CHARTINK-3C CRON] ✅ 3C Scan complete at ${lastScannedAtIST}: 15m Up=${m15Up?.length ?? 'ERR'}, 15m Down=${m15Down?.length ?? 'ERR'}, 1h Up=${h1Up?.length ?? 'ERR'}, 1h Down=${h1Down?.length ?? 'ERR'}`);
+  } finally {
+    is3CScanRunning = false;
+  }
 }
 
 module.exports = {

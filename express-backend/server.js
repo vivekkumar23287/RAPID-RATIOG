@@ -418,8 +418,8 @@ cron.schedule('1,16,31,46 9-15 * * 1-5', async () => {
   const [hour, minute] = timeStr.split(':').map(Number);
   const totalMin = hour * 60 + minute;
 
-  // Between 9:31 AM (571 min) and 3:30 PM (930 min)
-  if (totalMin < 9 * 60 + 31 || totalMin > 15 * 60 + 30) return;
+  // Between 9:31 AM (571 min) and 3:35 PM (935 min — includes final 3:30 PM candle scan at 3:31 PM)
+  if (totalMin < 9 * 60 + 31 || totalMin > 15 * 60 + 35) return;
 
   try {
     const { runChartink3CBackendScan } = require('./chartink-backend-scanner');

@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     // Run both scans concurrently
     const [t1Outcome, t2Outcome] = await Promise.all([
       runFullChartinkScan({ forceScan: true }),
-      run3CGapScan(),
+      run3CGapScan({ forceScan: true }),
     ]);
 
     // Fetch updated signals from DB/cache
@@ -23,10 +23,11 @@ export async function POST(req: NextRequest) {
     const gapUps = updatedT1.gapUps.length > 0 ? updatedT1.gapUps : t1Outcome.gapUps;
     const gapDowns = updatedT1.gapDowns.length > 0 ? updatedT1.gapDowns : t1Outcome.gapDowns;
 
-    const m15Up = updatedT2.m15Up.length > 0 ? updatedT2.m15Up : t2Outcome.m15Up;
-    const m15Down = updatedT2.m15Down.length > 0 ? updatedT2.m15Down : t2Outcome.m15Down;
-    const h1Up = updatedT2.h1Up.length > 0 ? updatedT2.h1Up : t2Outcome.h1Up;
-    const h1Down = updatedT2.h1Down.length > 0 ? updatedT2.h1Down : t2Outcome.h1Down;
+    // For Trick 2, always use the fresh scan outcome when succeeded (even if 0 matches!)
+    const m15Up = t2Outcome.m15UpStatus === "SUCCESS" ? t2Outcome.m15Up : updatedT2.m15Up;
+    const m15Down = t2Outcome.m15Down.length > 0 ? t2Outcome.m15Down : updatedT2.m15Down;
+    const h1Up = t2Outcome.h1Up.length > 0 ? t2Outcome.h1Up : updatedT2.h1Up;
+    const h1Down = t2Outcome.h1Down.length > 0 ? t2Outcome.h1Down : updatedT2.h1Down;
 
     // Current IST time string
     const nowIST = new Date().toLocaleTimeString("en-US", {
@@ -39,6 +40,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: t1Outcome.success || t2Outcome.success,
       tradingDate: t1Outcome.tradingDate,
+      m15UpLastScannedAt: t2Outcome.lastScannedAtIST || updatedT2.lastScannedAtIST || null,
+      m15UpStatus: t2Outcome.m15UpStatus || updatedT2.m15UpStatus || "SUCCESS",
+      m15UpError: t2Outcome.m15UpError || updatedT2.m15UpError || null,
       gapUps: gapUps.map((s) => ({
         company_name: s.company_name,
         nse_symbol: s.nse_symbol,

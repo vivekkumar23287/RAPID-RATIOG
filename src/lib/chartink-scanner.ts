@@ -9,6 +9,13 @@ import {
   Trick2SnapshotData,
 } from "./new-trick-db";
 import { getISTMarketTime } from "./nse-calendar";
+import {
+  formatISTDateAndTime,
+  ScanExecutionGuard,
+  retryWithBackoff,
+} from "./trick2-15m-bullish";
+
+const trick2ScanGuard = new ScanExecutionGuard();
 
 export interface ChartinkRawItem {
   sr?: number;
@@ -360,9 +367,14 @@ export async function runFullChartinkScan(options: {
 export async function run3CGapScan(options: {
   targetDate?: string;
   timeframe?: "15m" | "1h" | "ALL";
+  forceScan?: boolean;
+  slotKey?: string;
 } = {}): Promise<{
   success: boolean;
   tradingDate: string;
+  lastScannedAtIST?: string;
+  m15UpStatus?: "SUCCESS" | "STALE" | "FAILED";
+  m15UpError?: string;
   m15Up: ThreeCandleGapRecord[];
   m15Down: ThreeCandleGapRecord[];
   h1Up: ThreeCandleGapRecord[];
@@ -371,167 +383,201 @@ export async function run3CGapScan(options: {
 }> {
   const startMs = Date.now();
   const ist = getISTMarketTime();
+  const istFull = formatISTDateAndTime();
   const tradingDate = options.targetDate || ist.dateStr;
+  const lastScannedAtIST = `${istFull.timeStr} IST`;
+  const slotKey = options.slotKey || `${tradingDate}_${istFull.timeStr.slice(0, 5)}`;
 
-  const nowIST = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Kolkata",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date());
+  const guarded = await trick2ScanGuard.runGuarded(
+    slotKey,
+    async () => {
+      const nowIST = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }).format(new Date());
 
-  console.log(`[CHARTINK-3C] Starting Trick 2 (3-Candle Gap) 4-scanner sequence for ${tradingDate} at ${nowIST}...`);
+      console.log(`[CHARTINK-3C] Starting Trick 2 (3-Candle Gap) 4-scanner sequence for ${tradingDate} at ${lastScannedAtIST}...`);
 
-  let session = await getChartinkSession();
-  if (!session) {
-    console.warn("[CHARTINK-3C] Initial session fetch failed. Retrying with fresh session...");
-    session = await getChartinkSession(true);
+      let session = await getChartinkSession();
+      if (!session) {
+        console.warn("[CHARTINK-3C] Initial session fetch failed. Retrying with fresh session...");
+        session = await getChartinkSession(true);
+      }
+
+      // Only reuse previous snapshot if it belongs to the SAME trading date
+      const rawPrev = loadCurrent3CSnapshot();
+      const prevSnapshot = rawPrev && rawPrev.tradingDate === tradingDate ? rawPrev : null;
+
+      const parseAndDedupe = (
+        rawItems: ChartinkRawItem[],
+        dir: "BULLISH" | "BEARISH",
+        tf: "15m" | "1h"
+      ): ThreeCandleGapRecord[] => {
+        const seen = new Set<string>();
+        const records: ThreeCandleGapRecord[] = [];
+        for (const item of rawItems) {
+          const sym = (item.nsecode || item.name || "").trim().toUpperCase();
+          const companyName = (item.name || sym).trim();
+          if (sym && !seen.has(sym)) {
+            seen.add(sym);
+            records.push({
+              company_name: companyName,
+              nse_symbol: sym,
+              direction: dir,
+              timeframe: tf,
+              candle3_close_time: nowIST,
+              added_at: nowIST,
+              trading_date: tradingDate,
+              status: "CONFIRMED",
+              data_source: "Chartink Futures",
+              price: item.close ? Number(item.close) : null,
+              change_percent: item.per_chg ? Number(item.per_chg) : null,
+              is_new: true,
+            });
+          }
+        }
+        return records;
+      };
+
+      const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      // Helper with automatic retry on token/cookie expiry or transient network failures
+      const executeScanner = async (
+        scannerName: string,
+        clause: string
+      ): Promise<{ success: boolean; data: ChartinkRawItem[]; error?: string }> => {
+        try {
+          return await retryWithBackoff(
+            async (attempt) => {
+              if (attempt > 1 || !session) {
+                session = await getChartinkSession(true);
+              }
+              const res = await queryChartinkScreener(clause, session);
+              if (!res.success) {
+                if (res.httpStatus === 419 || res.httpStatus === 403) {
+                  session = await getChartinkSession(true);
+                }
+                throw new Error(res.error || `Scanner ${scannerName} failed`);
+              }
+              return res;
+            },
+            { maxAttempts: 3, baseDelayMs: 350 }
+          );
+        } catch (err: any) {
+          return { success: false, data: [], error: err?.message || "Scanner failed after retries" };
+        }
+      };
+
+      // Step 1: Execute Scanner 1 — 15-Minute Bullish on Chartink
+      const res15Up = await executeScanner(
+        trick2Scanners.bullish15m.name,
+        trick2Scanners.bullish15m.clause
+      );
+      const m15UpStatus: "SUCCESS" | "STALE" | "FAILED" = res15Up.success
+        ? "SUCCESS"
+        : prevSnapshot
+          ? "STALE"
+          : "FAILED";
+      const m15Up = res15Up.success
+        ? parseAndDedupe(res15Up.data || [], "BULLISH", "15m")
+        : (prevSnapshot?.m15Up || []);
+
+      await delay(250);
+
+      // Step 2: Execute Scanner 2 — 15-Minute Bearish on Chartink
+      const res15Down = await executeScanner(
+        trick2Scanners.bearish15m.name,
+        trick2Scanners.bearish15m.clause
+      );
+      const m15Down = res15Down.success
+        ? parseAndDedupe(res15Down.data || [], "BEARISH", "15m")
+        : (prevSnapshot?.m15Down || []);
+
+      await delay(250);
+
+      // Step 3: Execute Scanner 3 — 1-Hour Bullish on Chartink
+      const res1hUp = await executeScanner(
+        trick2Scanners.bullish1h.name,
+        trick2Scanners.bullish1h.clause
+      );
+      const h1Up = res1hUp.success
+        ? parseAndDedupe(res1hUp.data || [], "BULLISH", "1h")
+        : (prevSnapshot?.h1Up || []);
+
+      await delay(250);
+
+      // Step 4: Execute Scanner 4 — 1-Hour Bearish on Chartink
+      const res1hDown = await executeScanner(
+        trick2Scanners.bearish1h.name,
+        trick2Scanners.bearish1h.clause
+      );
+      const h1Down = res1hDown.success
+        ? parseAndDedupe(res1hDown.data || [], "BEARISH", "1h")
+        : (prevSnapshot?.h1Down || []);
+
+      // Save current active snapshot (Current Chartink Matches)
+      const currentSnapshot: Trick2SnapshotData = {
+        tradingDate,
+        updatedAt: new Date().toISOString(),
+        lastScannedAtIST: res15Up.success ? lastScannedAtIST : prevSnapshot?.lastScannedAtIST,
+        m15Up,
+        m15Down,
+        h1Up,
+        h1Down,
+        status: {
+          m15Up: m15UpStatus,
+          m15Down: res15Down.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
+          h1Up: res1hUp.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
+          h1Down: res1hDown.success ? "SUCCESS" : (prevSnapshot ? "STALE" : "FAILED"),
+        },
+        errors: {
+          m15Up: res15Up.success ? undefined : res15Up.error,
+          m15Down: res15Down.success ? undefined : res15Down.error,
+          h1Up: res1hUp.success ? undefined : res1hUp.error,
+          h1Down: res1hDown.success ? undefined : res1hDown.error,
+        },
+      };
+
+      await save3CCurrentSnapshot(currentSnapshot);
+
+      console.log(`\nTRICK 2 SCANNER 1 — 15M BULLISH (${lastScannedAtIST})`);
+      console.log(`Chartink returned: ${res15Up.data?.length || 0} companies | Status: ${m15UpStatus}`);
+      console.log(`Backend parsed: ${m15Up.length} companies`);
+
+      const durationMs = Date.now() - startMs;
+      console.log(`[CHARTINK-3C] Completed 4-scanner sequence in ${durationMs}ms`);
+
+      return {
+        success: res15Up.success || res15Down.success || res1hUp.success || res1hDown.success,
+        tradingDate,
+        lastScannedAtIST: currentSnapshot.lastScannedAtIST,
+        m15UpStatus,
+        m15UpError: currentSnapshot.errors?.m15Up,
+        m15Up,
+        m15Down,
+        h1Up,
+        h1Down,
+      };
+    },
+    { allowDuplicateSlot: options.forceScan !== false }
+  );
+
+  if (!guarded.executed || !guarded.result) {
+    const existing = loadCurrent3CSnapshot();
+    return {
+      success: true,
+      tradingDate,
+      lastScannedAtIST: existing?.lastScannedAtIST,
+      m15UpStatus: existing?.status?.m15Up || "STALE",
+      m15Up: existing?.tradingDate === tradingDate ? existing.m15Up : [],
+      m15Down: existing?.tradingDate === tradingDate ? existing.m15Down : [],
+      h1Up: existing?.tradingDate === tradingDate ? existing.h1Up : [],
+      h1Down: existing?.tradingDate === tradingDate ? existing.h1Down : [],
+      error: guarded.skippedReason,
+    };
   }
 
-  // Load existing snapshot to preserve previous results if any individual scanner fails
-  const prevSnapshot = loadCurrent3CSnapshot();
-
-  const parseAndDedupe = (
-    rawItems: ChartinkRawItem[],
-    dir: "BULLISH" | "BEARISH",
-    tf: "15m" | "1h"
-  ): ThreeCandleGapRecord[] => {
-    const seen = new Set<string>();
-    const records: ThreeCandleGapRecord[] = [];
-    for (const item of rawItems) {
-      const sym = (item.nsecode || item.name || "").trim().toUpperCase();
-      const companyName = (item.name || sym).trim();
-      if (sym && !seen.has(sym)) {
-        seen.add(sym);
-        records.push({
-          company_name: companyName,
-          nse_symbol: sym,
-          direction: dir,
-          timeframe: tf,
-          candle3_close_time: nowIST,
-          added_at: nowIST,
-          trading_date: tradingDate,
-          status: "CONFIRMED",
-          data_source: "Chartink Futures",
-          price: item.close ? Number(item.close) : null,
-          change_percent: item.per_chg ? Number(item.per_chg) : null,
-          is_new: true,
-        });
-      }
-    }
-    return records;
-  };
-
-  const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  // Helper with automatic retry on token/cookie expiry
-  const executeScanner = async (
-    scannerName: string,
-    clause: string
-  ): Promise<{ success: boolean; data: ChartinkRawItem[]; error?: string }> => {
-    let res = await queryChartinkScreener(clause, session);
-    if (!res.success && (res.httpStatus === 419 || res.httpStatus === 403 || !session)) {
-      console.warn(`[CHARTINK-3C] Refreshing session for ${scannerName}...`);
-      session = await getChartinkSession(true);
-      res = await queryChartinkScreener(clause, session);
-    }
-    return res;
-  };
-
-  // Step 1: Execute Scanner 1 — 15-Minute Bullish on Chartink
-  const res15Up = await executeScanner(
-    trick2Scanners.bullish15m.name,
-    trick2Scanners.bullish15m.clause
-  );
-  let m15Up = res15Up.success
-    ? parseAndDedupe(res15Up.data || [], "BULLISH", "15m")
-    : (prevSnapshot?.m15Up || []);
-
-  await delay(250);
-
-  // Step 2: Execute Scanner 2 — 15-Minute Bearish on Chartink
-  const res15Down = await executeScanner(
-    trick2Scanners.bearish15m.name,
-    trick2Scanners.bearish15m.clause
-  );
-  let m15Down = res15Down.success
-    ? parseAndDedupe(res15Down.data || [], "BEARISH", "15m")
-    : (prevSnapshot?.m15Down || []);
-
-  await delay(250);
-
-  // Step 3: Execute Scanner 3 — 1-Hour Bullish on Chartink
-  const res1hUp = await executeScanner(
-    trick2Scanners.bullish1h.name,
-    trick2Scanners.bullish1h.clause
-  );
-  let h1Up = res1hUp.success
-    ? parseAndDedupe(res1hUp.data || [], "BULLISH", "1h")
-    : (prevSnapshot?.h1Up || []);
-
-  await delay(250);
-
-  // Step 4: Execute Scanner 4 — 1-Hour Bearish on Chartink
-  const res1hDown = await executeScanner(
-    trick2Scanners.bearish1h.name,
-    trick2Scanners.bearish1h.clause
-  );
-  let h1Down = res1hDown.success
-    ? parseAndDedupe(res1hDown.data || [], "BEARISH", "1h")
-    : (prevSnapshot?.h1Down || []);
-
-  // Save current active snapshot (Current Chartink Matches)
-  const currentSnapshot: Trick2SnapshotData = {
-    tradingDate,
-    updatedAt: new Date().toISOString(),
-    m15Up,
-    m15Down,
-    h1Up,
-    h1Down,
-    status: {
-      m15Up: res15Up.success ? "SUCCESS" : "STALE",
-      m15Down: res15Down.success ? "SUCCESS" : "STALE",
-      h1Up: res1hUp.success ? "SUCCESS" : "STALE",
-      h1Down: res1hDown.success ? "SUCCESS" : "STALE",
-    },
-  };
-
-  await save3CCurrentSnapshot(currentSnapshot);
-
-  // Debugging logs matching Requirement 8 exactly:
-  console.log(`\nTRICK 2 SCANNER 1 — 15M BULLISH`);
-  console.log(`Chartink returned: ${res15Up.data?.length || 0} companies`);
-  console.log(`Backend parsed: ${m15Up.length} companies`);
-  console.log(`Database stored: ${m15Up.length} companies`);
-  console.log(`Frontend displayed: ${m15Up.length} companies`);
-
-  console.log(`\nTRICK 2 SCANNER 2 — 15M BEARISH`);
-  console.log(`Chartink returned: ${res15Down.data?.length || 0} companies`);
-  console.log(`Backend parsed: ${m15Down.length} companies`);
-  console.log(`Database stored: ${m15Down.length} companies`);
-  console.log(`Frontend displayed: ${m15Down.length} companies`);
-
-  console.log(`\nTRICK 2 SCANNER 3 — 1H BULLISH`);
-  console.log(`Chartink returned: ${res1hUp.data?.length || 0} companies`);
-  console.log(`Backend parsed: ${h1Up.length} companies`);
-  console.log(`Database stored: ${h1Up.length} companies`);
-  console.log(`Frontend displayed: ${h1Up.length} companies`);
-
-  console.log(`\nTRICK 2 SCANNER 4 — 1H BEARISH`);
-  console.log(`Chartink returned: ${res1hDown.data?.length || 0} companies`);
-  console.log(`Backend parsed: ${h1Down.length} companies`);
-  console.log(`Database stored: ${h1Down.length} companies`);
-  console.log(`Frontend displayed: ${h1Down.length} companies\n`);
-
-  const durationMs = Date.now() - startMs;
-  console.log(`[CHARTINK-3C] Completed 4-scanner sequence in ${durationMs}ms`);
-
-  return {
-    success: res15Up.success || res15Down.success || res1hUp.success || res1hDown.success,
-    tradingDate,
-    m15Up,
-    m15Down,
-    h1Up,
-    h1Down,
-  };
+  return guarded.result;
 }

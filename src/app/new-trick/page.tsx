@@ -22,15 +22,31 @@ export default function NewTrickPage() {
   const [h1Up, setH1Up] = useState<CompanyItem[]>([]);
   const [h1Down, setH1Down] = useState<CompanyItem[]>([]);
   const [isPendingT2, setIsPendingT2] = useState(false);
+  const [m15UpLastScannedAt, setM15UpLastScannedAt] = useState<string | null>(null);
+  const [m15UpStatus, setM15UpStatus] = useState<"SUCCESS" | "STALE" | "FAILED" | "PENDING">("PENDING");
+  const [m15UpError, setM15UpError] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState<string>("");
 
+  const dedupeItems = (items: CompanyItem[]): CompanyItem[] => {
+    const seen = new Set<string>();
+    const out: CompanyItem[] = [];
+    for (const item of items || []) {
+      const sym = (item.nse_symbol || "").trim().toUpperCase();
+      if (sym && !seen.has(sym)) {
+        seen.add(sym);
+        out.push({ company_name: item.company_name, nse_symbol: sym });
+      }
+    }
+    return out;
+  };
+
   // Load initial cached results
   const loadInitialData = useCallback(async () => {
     try {
-      const res = await fetch("/api/new-trick/results");
+      const res = await fetch("/api/new-trick/results", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -38,11 +54,14 @@ export default function NewTrickPage() {
           setGapDowns(data.gapDowns || []);
           setIsPendingT1(!!data.isPendingT1);
 
-          setM15Up(data.m15Up || []);
+          setM15Up(dedupeItems(data.m15Up || []));
           setM15Down(data.m15Down || []);
           setH1Up(data.h1Up || []);
           setH1Down(data.h1Down || []);
           setIsPendingT2(!!data.isPendingT2);
+          setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
+          setM15UpStatus(data.m15UpStatus || (data.isPendingT2 ? "PENDING" : "SUCCESS"));
+          setM15UpError(data.m15UpError || null);
 
           if (data.lastRefreshedAt) {
             setRefreshStatus(`Refreshed at ${data.lastRefreshedAt}`);
@@ -51,6 +70,8 @@ export default function NewTrickPage() {
       }
     } catch (err: any) {
       console.warn("[New Trick] Failed to load data:", err.message);
+      setM15UpStatus("FAILED");
+      setM15UpError("Failed to fetch scanner results");
     } finally {
       setLoading(false);
     }
@@ -59,26 +80,29 @@ export default function NewTrickPage() {
   useEffect(() => {
     loadInitialData();
 
-    // Background interval check every 30 seconds for live updates
+    // Background interval check every 15 seconds for automatic refresh after backend scan completion
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
-        fetch("/api/new-trick/results")
+        fetch("/api/new-trick/results", { cache: "no-store" })
           .then((r) => r.json())
           .then((data) => {
             if (data.success) {
               setGapUps(data.gapUps || []);
               setGapDowns(data.gapDowns || []);
               setIsPendingT1(!!data.isPendingT1);
-              setM15Up(data.m15Up || []);
+              setM15Up(dedupeItems(data.m15Up || []));
               setM15Down(data.m15Down || []);
               setH1Up(data.h1Up || []);
               setH1Down(data.h1Down || []);
               setIsPendingT2(!!data.isPendingT2);
+              setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
+              setM15UpStatus(data.m15UpStatus || (data.isPendingT2 ? "PENDING" : "SUCCESS"));
+              setM15UpError(data.m15UpError || null);
             }
           })
           .catch(() => {});
       }
-    }, 30000);
+    }, 15000);
 
     return () => clearInterval(interval);
   }, [loadInitialData]);
@@ -97,19 +121,26 @@ export default function NewTrickPage() {
         setGapDowns(data.gapDowns || []);
         setIsPendingT1(false);
 
-        setM15Up(data.m15Up || []);
+        setM15Up(dedupeItems(data.m15Up || []));
         setM15Down(data.m15Down || []);
         setH1Up(data.h1Up || []);
         setH1Down(data.h1Down || []);
         setIsPendingT2(false);
+        setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
+        setM15UpStatus(data.m15UpStatus || "SUCCESS");
+        setM15UpError(data.m15UpError || null);
 
         setRefreshStatus(`Refreshed at ${data.lastRefreshedAt}`);
       } else {
         setRefreshStatus("Refresh failed");
+        setM15UpStatus("FAILED");
+        setM15UpError(data.error || "Manual scan failed");
       }
     } catch (err: any) {
       console.error("[New Trick] Refresh failed:", err);
       setRefreshStatus("Refresh failed");
+      setM15UpStatus("FAILED");
+      setM15UpError(err.message || "Network error");
     } finally {
       setRefreshing(false);
     }
@@ -121,7 +152,12 @@ export default function NewTrickPage() {
     items: CompanyItem[],
     accentColor: string,
     badgeBg: string,
-    isPending: boolean = false
+    isPending: boolean = false,
+    meta?: {
+      lastScannedAtIST?: string | null;
+      status?: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
+      error?: string | null;
+    }
   ) => (
     <div
       style={{
@@ -143,32 +179,71 @@ export default function NewTrickPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: "8px",
         }}
       >
-        <span
-          style={{
-            fontSize: "12px",
-            fontWeight: 800,
-            color: accentColor,
-            letterSpacing: "0.03em",
-            textTransform: "uppercase",
-          }}
-        >
-          {title}
-        </span>
-        <span
-          style={{
-            fontSize: "11px",
-            fontWeight: 700,
-            color: accentColor,
-            background: badgeBg,
-            padding: "2px 8px",
-            borderRadius: "12px",
-            border: `1px solid ${accentColor}25`,
-          }}
-        >
-          {isPending ? "Pending" : items.length}
-        </span>
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+          <span
+            style={{
+              fontSize: "12px",
+              fontWeight: 800,
+              color: accentColor,
+              letterSpacing: "0.03em",
+              textTransform: "uppercase",
+            }}
+          >
+            {title}
+          </span>
+          {meta?.lastScannedAtIST && (
+            <span style={{ fontSize: "10.5px", color: "#64748B", fontWeight: 500 }}>
+              Last scanned at: {meta.lastScannedAtIST}
+            </span>
+          )}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          {meta?.status === "STALE" && (
+            <span
+              style={{
+                fontSize: "10px",
+                fontWeight: 700,
+                color: "#D97706",
+                background: "rgba(217,119,6,0.1)",
+                padding: "2px 6px",
+                borderRadius: "10px",
+              }}
+            >
+              STALE
+            </span>
+          )}
+          {meta?.status === "FAILED" && (
+            <span
+              title={meta.error || "Scan failed"}
+              style={{
+                fontSize: "10px",
+                fontWeight: 700,
+                color: "#DC2626",
+                background: "rgba(220,38,38,0.1)",
+                padding: "2px 6px",
+                borderRadius: "10px",
+              }}
+            >
+              FAILED
+            </span>
+          )}
+          <span
+            style={{
+              fontSize: "11px",
+              fontWeight: 700,
+              color: accentColor,
+              background: badgeBg,
+              padding: "2px 8px",
+              borderRadius: "12px",
+              border: `1px solid ${accentColor}25`,
+            }}
+          >
+            {isPending ? "Pending" : items.length}
+          </span>
+        </div>
       </div>
 
       {/* Column Sub-header: Company Name (left) | Code (right) */}
@@ -380,7 +455,12 @@ export default function NewTrickPage() {
               m15Up,
               "#10B981",
               "rgba(16,185,129,0.08)",
-              isPendingT2
+              isPendingT2,
+              {
+                lastScannedAtIST: m15UpLastScannedAt,
+                status: m15UpStatus,
+                error: m15UpError,
+              }
             )}
             {renderTableSection(
               "15-Minute Bearish",

@@ -40,6 +40,7 @@ export interface ThreeCandleGapRecord {
 export interface Trick2SnapshotData {
   tradingDate: string;
   updatedAt: string;
+  lastScannedAtIST?: string;
   m15Up: ThreeCandleGapRecord[];
   m15Down: ThreeCandleGapRecord[];
   h1Up: ThreeCandleGapRecord[];
@@ -49,6 +50,12 @@ export interface Trick2SnapshotData {
     m15Down: "SUCCESS" | "STALE" | "FAILED";
     h1Up: "SUCCESS" | "STALE" | "FAILED";
     h1Down: "SUCCESS" | "STALE" | "FAILED";
+  };
+  errors?: {
+    m15Up?: string;
+    m15Down?: string;
+    h1Up?: string;
+    h1Down?: string;
   };
 }
 
@@ -205,14 +212,15 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
   try {
     await initNewTrickDB();
     const scannerDatasets = [
-      { id: "bullish15m", records: snapshot.m15Up || [] },
-      { id: "bearish15m", records: snapshot.m15Down || [] },
-      { id: "bullish1h", records: snapshot.h1Up || [] },
-      { id: "bearish1h", records: snapshot.h1Down || [] },
+      { id: "bullish15m", records: snapshot.m15Up || [], status: snapshot.status?.m15Up || "SUCCESS" },
+      { id: "bearish15m", records: snapshot.m15Down || [], status: snapshot.status?.m15Down || "SUCCESS" },
+      { id: "bullish1h", records: snapshot.h1Up || [], status: snapshot.status?.h1Up || "SUCCESS" },
+      { id: "bearish1h", records: snapshot.h1Down || [], status: snapshot.status?.h1Down || "SUCCESS" },
     ];
 
     for (const sc of scannerDatasets) {
-      if (sc.records.length > 0) {
+      // Atomically replace when scan succeeded (even when 0 companies match!)
+      if (sc.status === "SUCCESS") {
         try {
           await sql`
             DELETE FROM new_trick_3c_current
@@ -654,12 +662,36 @@ export async function getGapSignals(params: {
  * Returns the current active snapshot of qualifying companies matching the latest Chartink scan,
  * while preserving historical signals in cumulative storage.
  */
+function formatISTTimestampHHMMSS(isoStr?: string): string | undefined {
+  if (!isoStr) return undefined;
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return undefined;
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(d);
+    const map: Record<string, string> = {};
+    for (const p of parts) map[p.type] = p.value;
+    const h = String(parseInt(map.hour || "0", 10) % 24).padStart(2, "0");
+    return `${h}:${map.minute}:${map.second} IST`;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function get3CGapSignals(params: {
   date?: string;
 }): Promise<{
   date: string;
   isToday: boolean;
   isPending: boolean;
+  lastScannedAtIST?: string;
+  m15UpStatus?: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
+  m15UpError?: string;
   m15Up: ThreeCandleGapRecord[];
   m15Down: ThreeCandleGapRecord[];
   h1Up: ThreeCandleGapRecord[];
@@ -675,23 +707,37 @@ export async function get3CGapSignals(params: {
   const targetDate: string = params.date || todayIST;
   const isToday = targetDate === todayIST;
 
+  const dedupeRecords = (items: ThreeCandleGapRecord[]) => {
+    const seen = new Set<string>();
+    const out: ThreeCandleGapRecord[] = [];
+    for (const item of items) {
+      const sym = (item.nse_symbol || "").trim().toUpperCase();
+      if (sym && !seen.has(sym)) {
+        seen.add(sym);
+        out.push({ ...item, nse_symbol: sym });
+      }
+    }
+    return out;
+  };
+
   // 1. Check current verified snapshot first
   const currentSnapshot = loadCurrent3CSnapshot();
   if (currentSnapshot && currentSnapshot.tradingDate === targetDate) {
-    const isPending = isToday && (
-      (currentSnapshot.m15Up?.length || 0) +
-      (currentSnapshot.m15Down?.length || 0) +
-      (currentSnapshot.h1Up?.length || 0) +
-      (currentSnapshot.h1Down?.length || 0) === 0
-    );
+    const m15UpStatus = currentSnapshot.status?.m15Up || "SUCCESS";
+    const lastScannedAtIST =
+      currentSnapshot.lastScannedAtIST || formatISTTimestampHHMMSS(currentSnapshot.updatedAt);
+
     return {
       date: targetDate,
       isToday,
-      isPending,
-      m15Up: currentSnapshot.m15Up || [],
-      m15Down: currentSnapshot.m15Down || [],
-      h1Up: currentSnapshot.h1Up || [],
-      h1Down: currentSnapshot.h1Down || [],
+      isPending: false,
+      lastScannedAtIST,
+      m15UpStatus,
+      m15UpError: currentSnapshot.errors?.m15Up,
+      m15Up: dedupeRecords(currentSnapshot.m15Up || []),
+      m15Down: dedupeRecords(currentSnapshot.m15Down || []),
+      h1Up: dedupeRecords(currentSnapshot.h1Up || []),
+      h1Down: dedupeRecords(currentSnapshot.h1Down || []),
     };
   }
 
@@ -700,21 +746,28 @@ export async function get3CGapSignals(params: {
     await initNewTrickDB();
     const curRows = await sql`
       SELECT company_name, nse_symbol, direction, timeframe, candle3_close_time,
-             trading_date, price, change_percent, scanner_id
+             trading_date, price, change_percent, scanner_id, updated_at
       FROM new_trick_3c_current
       WHERE trading_date = ${targetDate}
       ORDER BY id ASC;
     `;
     if (curRows && curRows.length > 0) {
-      const m15Up = (curRows as any[]).filter(r => r.scanner_id === "bullish15m");
-      const m15Down = (curRows as any[]).filter(r => r.scanner_id === "bearish15m");
-      const h1Up = (curRows as any[]).filter(r => r.scanner_id === "bullish1h");
-      const h1Down = (curRows as any[]).filter(r => r.scanner_id === "bearish1h");
+      const m15Up = dedupeRecords((curRows as any[]).filter(r => r.scanner_id === "bullish15m"));
+      const m15Down = dedupeRecords((curRows as any[]).filter(r => r.scanner_id === "bearish15m"));
+      const h1Up = dedupeRecords((curRows as any[]).filter(r => r.scanner_id === "bullish1h"));
+      const h1Down = dedupeRecords((curRows as any[]).filter(r => r.scanner_id === "bearish1h"));
+      const latestUpdated = (curRows as any[])
+        .map(r => r.updated_at)
+        .filter(Boolean)
+        .sort()
+        .at(-1);
 
       return {
         date: targetDate,
         isToday,
         isPending: false,
+        lastScannedAtIST: formatISTTimestampHHMMSS(latestUpdated),
+        m15UpStatus: "SUCCESS",
         m15Up,
         m15Down,
         h1Up,
@@ -723,6 +776,21 @@ export async function get3CGapSignals(params: {
     }
   } catch (err: any) {
     console.warn("[NEW-TRICK-DB] Neon DB current 3C read failed:", err.message);
+  }
+
+  // IMPORTANT: For today's live view, NEVER fall back to cumulative historical `new_trick_3c_signals`
+  // because cumulative history accumulates all symbols from earlier intervals and causes extra companies.
+  if (isToday) {
+    return {
+      date: targetDate,
+      isToday: true,
+      isPending: true,
+      m15UpStatus: "PENDING",
+      m15Up: [],
+      m15Down: [],
+      h1Up: [],
+      h1Down: [],
+    };
   }
 
   // 3. Fallback to cumulative records (for historical dates)
