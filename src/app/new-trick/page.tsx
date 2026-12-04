@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { ArrowClockwise } from "@phosphor-icons/react";
+import { prioritizeCommonStocks } from "@/lib/trick2-common";
 
 interface CompanyItem {
   company_name: string;
@@ -152,52 +153,30 @@ export default function NewTrickPage() {
 
   // Prioritize companies common between 15m and 1h of the same direction at the top of each box.
   // Only mark/sort as common when both scanners have fresh, non-stale, non-failed data.
-  const isBullishCommonEligible =
-    m15UpStatus !== "STALE" &&
-    m15UpStatus !== "FAILED" &&
+  const bullish15mFresh =
+    m15UpStatus !== "STALE" && m15UpStatus !== "FAILED" && m15Up.length > 0;
+  const bullish1hFresh =
     scannerMeta.h1Up?.status !== "STALE" &&
     scannerMeta.h1Up?.status !== "FAILED" &&
-    m15Up.length > 0 &&
     h1Up.length > 0;
-
-  const isBearishCommonEligible =
+  const bearish15mFresh =
     scannerMeta.m15Down?.status !== "STALE" &&
     scannerMeta.m15Down?.status !== "FAILED" &&
+    m15Down.length > 0;
+  const bearish1hFresh =
     scannerMeta.h1Down?.status !== "STALE" &&
     scannerMeta.h1Down?.status !== "FAILED" &&
-    m15Down.length > 0 &&
     h1Down.length > 0;
 
-  const h1UpSet = new Set(h1Up.map((i) => i.nse_symbol.toUpperCase()));
-  const m15UpSet = new Set(m15Up.map((i) => i.nse_symbol.toUpperCase()));
-  const commonBullishSet = isBullishCommonEligible
-    ? new Set([...m15UpSet].filter((s) => h1UpSet.has(s)))
-    : new Set<string>();
-
-  const h1DownSet = new Set(h1Down.map((i) => i.nse_symbol.toUpperCase()));
-  const m15DownSet = new Set(m15Down.map((i) => i.nse_symbol.toUpperCase()));
-  const commonBearishSet = isBearishCommonEligible
-    ? new Set([...m15DownSet].filter((s) => h1DownSet.has(s)))
-    : new Set<string>();
-
-  const prioritizeCommon = (primary: CompanyItem[], commonSet: Set<string>): CompanyItem[] => {
-    if (commonSet.size === 0) return primary;
-    return [...primary].sort((a, b) => {
-      const aCommon = commonSet.has(a.nse_symbol.toUpperCase());
-      const bCommon = commonSet.has(b.nse_symbol.toUpperCase());
-      return Number(bCommon) - Number(aCommon);
-    });
-  };
-
-  const sortedM15Up = prioritizeCommon(m15Up, commonBullishSet);
-  const sortedH1Up = prioritizeCommon(h1Up, commonBullishSet);
-  const sortedM15Down = prioritizeCommon(m15Down, commonBearishSet);
-  const sortedH1Down = prioritizeCommon(h1Down, commonBearishSet);
+  const sortedM15Up = prioritizeCommonStocks(m15Up, h1Up, bullish15mFresh && bullish1hFresh);
+  const sortedH1Up = prioritizeCommonStocks(h1Up, m15Up, bullish15mFresh && bullish1hFresh);
+  const sortedM15Down = prioritizeCommonStocks(m15Down, h1Down, bearish15mFresh && bearish1hFresh);
+  const sortedH1Down = prioritizeCommonStocks(h1Down, m15Down, bearish15mFresh && bearish1hFresh);
 
   // Reusable compact table component styled with the Tricks page white theme
   const renderTableSection = (
     title: string,
-    items: CompanyItem[],
+    items: Array<CompanyItem & { isCommon?: boolean }>,
     accentColor: string,
     badgeBg: string,
     isPending: boolean = false,
@@ -205,7 +184,7 @@ export default function NewTrickPage() {
       lastScannedAtIST?: string | null;
       status?: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
       error?: string | null;
-      commonSymbols?: Set<string>;
+      scannerType?: "bullish" | "bearish";
     }
   ) => (
     <div
@@ -331,7 +310,14 @@ export default function NewTrickPage() {
           </div>
         ) : (
           items.map((item, idx) => {
-            const isCommon = meta?.commonSymbols?.has(item.nse_symbol) ?? false;
+            const isCommon = !!item.isCommon;
+            const isBullish = meta?.scannerType === "bullish";
+            const rowBg = isCommon ? (isBullish ? "#DCFCE7" : "#FEE2E2") : "#FFFFFF";
+            const rowHoverBg = isCommon ? (isBullish ? "#BBF7D0" : "#FECACA") : badgeBg;
+            const rowTextColor = isCommon ? (isBullish ? "#14532D" : "#7F1D1D") : "#334155";
+            const rowSymbolColor = isCommon ? (isBullish ? "#14532D" : "#7F1D1D") : "#0F2044";
+            const rowBorderColor = isCommon ? (isBullish ? "#86EFAC" : "#FCA5A5") : "#F1F5F9";
+
             return (
               <Link
                 key={`${item.nse_symbol}-${idx}`}
@@ -342,21 +328,21 @@ export default function NewTrickPage() {
                   justifyContent: "space-between",
                   height: "36px",
                   padding: "0 16px",
-                  borderBottom: idx === items.length - 1 ? "none" : "1px solid #F1F5F9",
+                  borderBottom: idx === items.length - 1 ? "none" : `1px solid ${rowBorderColor}`,
                   textDecoration: "none",
-                  background: isCommon ? badgeBg : "#FFFFFF",
+                  background: rowBg,
                   transition: "background 0.12s ease",
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = badgeBg)}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = isCommon ? badgeBg : "#FFFFFF")}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = rowHoverBg)}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = rowBg)}
               >
                 {/* Left: Company Name */}
                 <span
                   style={{
                     fontSize: "12.5px",
                     fontWeight: isCommon ? 700 : 500,
-                    color: isCommon ? "#0F2044" : "#334155",
-                    maxWidth: "60%",
+                    color: rowTextColor,
+                    maxWidth: "58%",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -366,16 +352,34 @@ export default function NewTrickPage() {
                   {item.company_name}
                 </span>
 
-                {/* Right: NSE Symbol / Code */}
-                <span
-                  style={{
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    color: "#0F2044",
-                    textAlign: "right",
-                  }}
-                >
-                  {item.nse_symbol}
+                {/* Right: Optional 15m + 1h Label + NSE Symbol / Code */}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  {isCommon && (
+                    <span
+                      style={{
+                        fontSize: "9.5px",
+                        fontWeight: 800,
+                        color: rowSymbolColor,
+                        background: "rgba(255,255,255,0.75)",
+                        border: `1px solid ${rowBorderColor}`,
+                        padding: "1px 5px",
+                        borderRadius: "6px",
+                        letterSpacing: "0.02em",
+                      }}
+                    >
+                      15m + 1h
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: rowSymbolColor,
+                      textAlign: "right",
+                    }}
+                  >
+                    {item.nse_symbol}
+                  </span>
                 </span>
               </Link>
             );
@@ -512,7 +516,7 @@ export default function NewTrickPage() {
                 lastScannedAtIST: m15UpLastScannedAt,
                 status: m15UpStatus,
                 error: m15UpError,
-                commonSymbols: commonBullishSet,
+                scannerType: "bullish",
               }
             )}
             {renderTableSection(
@@ -521,7 +525,7 @@ export default function NewTrickPage() {
               "#EF4444",
               "rgba(239,68,68,0.08)",
               isPendingT2,
-              { ...scannerMeta.m15Down, commonSymbols: commonBearishSet }
+              { ...scannerMeta.m15Down, scannerType: "bearish" }
             )}
             {renderTableSection(
               "1-Hour Bullish",
@@ -529,7 +533,7 @@ export default function NewTrickPage() {
               "#10B981",
               "rgba(16,185,129,0.08)",
               isPendingT2,
-              { ...scannerMeta.h1Up, commonSymbols: commonBullishSet }
+              { ...scannerMeta.h1Up, scannerType: "bullish" }
             )}
             {renderTableSection(
               "1-Hour Bearish",
@@ -537,7 +541,7 @@ export default function NewTrickPage() {
               "#EF4444",
               "rgba(239,68,68,0.08)",
               isPendingT2,
-              { ...scannerMeta.h1Down, commonSymbols: commonBearishSet }
+              { ...scannerMeta.h1Down, scannerType: "bearish" }
             )}
           </div>
         </div>
