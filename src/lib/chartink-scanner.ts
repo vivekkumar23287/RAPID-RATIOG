@@ -3,6 +3,7 @@ import {
   save3CGapSignals,
   save3CCurrentSnapshot,
   loadCurrent3CSnapshot,
+  resetDaily3CSnapshotIfNeeded,
   logScanExecution,
   GapSignalRecord,
   ThreeCandleGapRecord,
@@ -25,6 +26,7 @@ import {
   isSingleStockFuture,
   normalizeNseSymbol,
 } from "./nse-futures-universe";
+import { mergeAddOnlyCompanies } from "./daily-add-only";
 
 const trick2ScanGuard = new ScanExecutionGuard();
 
@@ -423,6 +425,8 @@ export async function run3CGapScan(options: {
         session = await getChartinkSession(true);
       }
 
+      resetDaily3CSnapshotIfNeeded();
+
       // Only reuse previous snapshot if it belongs to the SAME trading date
       const rawPrev = loadCurrent3CSnapshot();
       const prevSnapshot = rawPrev && rawPrev.tradingDate === tradingDate ? rawPrev : null;
@@ -680,15 +684,21 @@ export async function run3CGapScan(options: {
         },
       };
 
-      // Save current active snapshot (Current Chartink Matches)
+      // Daily Add-Only: merge newly detected companies into existing same-day lists (never remove during the day)
+      const mergedM15Up = mergeAddOnlyCompanies(prevSnapshot?.m15Up || [], m15Up, tradingDate);
+      const mergedM15Down = mergeAddOnlyCompanies(prevSnapshot?.m15Down || [], m15Down, tradingDate);
+      const mergedH1Up = mergeAddOnlyCompanies(prevSnapshot?.h1Up || [], h1Up, tradingDate);
+      const mergedH1Down = mergeAddOnlyCompanies(prevSnapshot?.h1Down || [], h1Down, tradingDate);
+
+      // Save current active snapshot (Daily Add-Only Matches)
       const currentSnapshot: Trick2SnapshotData = {
         tradingDate,
         updatedAt: new Date().toISOString(),
         lastScannedAtIST: m15UpStatus === "SUCCESS" ? lastScannedAtIST : prevSnapshot?.lastScannedAtIST,
-        m15Up,
-        m15Down,
-        h1Up,
-        h1Down,
+        m15Up: mergedM15Up,
+        m15Down: mergedM15Down,
+        h1Up: mergedH1Up,
+        h1Down: mergedH1Down,
         status: {
           m15Up: m15UpStatus,
           m15Down: m15DownStatus,
@@ -720,10 +730,10 @@ export async function run3CGapScan(options: {
         m15UpStatus,
         m15UpError: currentSnapshot.errors?.m15Up,
         scannerMeta,
-        m15Up,
-        m15Down,
-        h1Up,
-        h1Down,
+        m15Up: mergedM15Up,
+        m15Down: mergedM15Down,
+        h1Up: mergedH1Up,
+        h1Down: mergedH1Down,
       };
     },
     { allowDuplicateSlot: options.forceScan !== false }

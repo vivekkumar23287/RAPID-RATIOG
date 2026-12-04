@@ -20,6 +20,7 @@ import {
   get3CGapSignals,
   getScannerStatusSummary,
   loadCurrent3CSnapshot,
+  resetDaily3CSnapshotIfNeeded,
   save3CCurrentSnapshot,
   GapSignalRecord,
   ThreeCandleGapRecord,
@@ -35,6 +36,7 @@ import {
 } from "./chartink-scanner";
 import { isSingleStockFuture, normalizeNseSymbol } from "./nse-futures-universe";
 import { retryWithBackoff } from "./trick2-15m-bullish";
+import { mergeAddOnlyCompanies } from "./daily-add-only";
 
 export type RefreshScannerStatus = "cached" | "updated" | "failed" | "stale";
 
@@ -136,7 +138,8 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
       }
     }
 
-    // ── STEP 2: CHECK & REFRESH TRICK 2 (ALL 4 SCANNERS INDEPENDENTLY) ──────
+    // ── STEP 2: CHECK & REFRESH TRICK 2 (DAILY ADD-ONLY + 9:15 AM RESET) ──
+    resetDaily3CSnapshotIfNeeded(now);
     const t2TargetDate = slot15m.tradingDate;
     const prevSnapshotRaw = loadCurrent3CSnapshot();
     const prevSnapshot =
@@ -260,7 +263,8 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
           latestCandleTime: slot.candleLabel,
           candleSlotKey: slot.slotKey,
         };
-        return res.items;
+        // Daily Add-Only: keep all previously detected companies for today and append only new ones
+        return mergeAddOnlyCompanies(currentList, res.items, t2TargetDate);
       } else {
         const hasPrev = currentList.length > 0;
         statuses[key] = hasPrev ? "stale" : "failed";

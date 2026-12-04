@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import fs from "fs";
 import path from "path";
+import { mergeAddOnlyCompanies, shouldResetForNewTradingDay } from "./daily-add-only";
 
 export interface GapSignalRecord {
   id?: number;
@@ -204,45 +205,90 @@ export function loadCurrent3CSignals(): ThreeCandleGapRecord[] {
   return [];
 }
 
+export function resetDaily3CSnapshotIfNeeded(now: Date = new Date()): {
+  resetPerformed: boolean;
+  tradingDate: string;
+} {
+  ensureLocalDir();
+  const existing = loadCurrent3CSnapshot();
+  const check = shouldResetForNewTradingDay(existing?.tradingDate, now);
+
+  if (check.shouldReset) {
+    const emptySnapshot: Trick2SnapshotData = {
+      tradingDate: check.currentTradingDate,
+      updatedAt: now.toISOString(),
+      m15Up: [],
+      m15Down: [],
+      h1Up: [],
+      h1Down: [],
+      status: {
+        m15Up: "SUCCESS",
+        m15Down: "SUCCESS",
+        h1Up: "SUCCESS",
+        h1Down: "SUCCESS",
+      },
+      scannerMeta: {
+        m15Up: { status: "PENDING" },
+        m15Down: { status: "PENDING" },
+        h1Up: { status: "PENDING" },
+        h1Down: { status: "PENDING" },
+      },
+    };
+    try {
+      fs.writeFileSync(LOCAL_3C_CURRENT_FILE, JSON.stringify(emptySnapshot, null, 2), "utf8");
+      console.log(`[NEW-TRICK-DB] 🌅 9:15 AM IST Daily Reset completed for ${check.currentTradingDate}`);
+    } catch (e: any) {
+      console.warn("[NEW-TRICK-LOCAL] Error writing daily reset snapshot:", e.message);
+    }
+    return { resetPerformed: true, tradingDate: check.currentTradingDate };
+  }
+
+  return { resetPerformed: false, tradingDate: check.currentTradingDate };
+}
+
 export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promise<void> {
   ensureLocalDir();
+  // Daily Add-Only Merge against any existing same-day snapshot so companies are never removed during the day
+  const existingSameDay = loadCurrent3CSnapshot();
+  const prev = existingSameDay && existingSameDay.tradingDate === snapshot.tradingDate ? existingSameDay : null;
+
+  const mergedSnapshot: Trick2SnapshotData = {
+    ...snapshot,
+    m15Up: mergeAddOnlyCompanies(prev?.m15Up || [], snapshot.m15Up || [], snapshot.tradingDate),
+    m15Down: mergeAddOnlyCompanies(prev?.m15Down || [], snapshot.m15Down || [], snapshot.tradingDate),
+    h1Up: mergeAddOnlyCompanies(prev?.h1Up || [], snapshot.h1Up || [], snapshot.tradingDate),
+    h1Down: mergeAddOnlyCompanies(prev?.h1Down || [], snapshot.h1Down || [], snapshot.tradingDate),
+  };
+
   try {
-    fs.writeFileSync(LOCAL_3C_CURRENT_FILE, JSON.stringify(snapshot, null, 2), "utf8");
+    fs.writeFileSync(LOCAL_3C_CURRENT_FILE, JSON.stringify(mergedSnapshot, null, 2), "utf8");
   } catch (e: any) {
     console.warn("[NEW-TRICK-LOCAL] Error writing current 3C snapshot:", e.message);
   }
 
   // Also preserve all detected signals in cumulative historical local store
   const allRecords = [
-    ...(snapshot.m15Up || []),
-    ...(snapshot.m15Down || []),
-    ...(snapshot.h1Up || []),
-    ...(snapshot.h1Down || []),
+    ...(mergedSnapshot.m15Up || []),
+    ...(mergedSnapshot.m15Down || []),
+    ...(mergedSnapshot.h1Up || []),
+    ...(mergedSnapshot.h1Down || []),
   ];
   if (allRecords.length > 0) {
     saveLocal3CSignals(allRecords);
   }
 
-  // Persist to Neon DB
+  // Persist to Neon DB using idempotent ADD-ONLY upsert (unique on scanner_id, nse_symbol, trading_date)
   try {
     await initNewTrickDB();
     const scannerDatasets = [
-      { id: "bullish15m", records: snapshot.m15Up || [], status: snapshot.status?.m15Up || "SUCCESS" },
-      { id: "bearish15m", records: snapshot.m15Down || [], status: snapshot.status?.m15Down || "SUCCESS" },
-      { id: "bullish1h", records: snapshot.h1Up || [], status: snapshot.status?.h1Up || "SUCCESS" },
-      { id: "bearish1h", records: snapshot.h1Down || [], status: snapshot.status?.h1Down || "SUCCESS" },
+      { id: "bullish15m", records: mergedSnapshot.m15Up || [], status: mergedSnapshot.status?.m15Up || "SUCCESS" },
+      { id: "bearish15m", records: mergedSnapshot.m15Down || [], status: mergedSnapshot.status?.m15Down || "SUCCESS" },
+      { id: "bullish1h", records: mergedSnapshot.h1Up || [], status: mergedSnapshot.status?.h1Up || "SUCCESS" },
+      { id: "bearish1h", records: mergedSnapshot.h1Down || [], status: mergedSnapshot.status?.h1Down || "SUCCESS" },
     ];
 
     for (const sc of scannerDatasets) {
-      // Atomically replace when scan succeeded (even when 0 companies match!)
       if (sc.status === "SUCCESS") {
-        try {
-          await sql`
-            DELETE FROM new_trick_3c_current
-            WHERE scanner_id = ${sc.id} AND trading_date = ${snapshot.tradingDate};
-          `;
-        } catch (_) {}
-
         for (const r of sc.records) {
           try {
             await sql`
@@ -257,8 +303,8 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
               ON CONFLICT (scanner_id, nse_symbol, trading_date)
               DO UPDATE SET
                 company_name = EXCLUDED.company_name,
-                price = EXCLUDED.price,
-                change_percent = EXCLUDED.change_percent,
+                price = COALESCE(EXCLUDED.price, new_trick_3c_current.price),
+                change_percent = COALESCE(EXCLUDED.change_percent, new_trick_3c_current.change_percent),
                 updated_at = CURRENT_TIMESTAMP;
             `;
           } catch (_) {}
@@ -619,6 +665,10 @@ export async function getGapSignals(params: {
   const targetDate: string = params.date || todayIST;
   const isToday = targetDate === todayIST;
 
+  if (isToday) {
+    resetDaily3CSnapshotIfNeeded();
+  }
+
   // 1. Try Neon DB
   try {
     await initNewTrickDB();
@@ -727,6 +777,10 @@ export async function get3CGapSignals(params: {
 
   const targetDate: string = params.date || todayIST;
   const isToday = targetDate === todayIST;
+
+  if (isToday) {
+    resetDaily3CSnapshotIfNeeded();
+  }
 
   const dedupeRecords = (items: ThreeCandleGapRecord[]) => {
     const seen = new Set<string>();

@@ -343,7 +343,7 @@ export default function NewTrickPage() {
           </div>
         ) : isPending ? (
           <div style={{ padding: "28px 16px", textAlign: "center", color: "#D97706", fontSize: "12px", fontWeight: 600 }}>
-            Today&apos;s scan pending (Runs 9:31 AM IST)
+            Waiting for eligible completed candles
           </div>
         ) : items.length === 0 ? (
           <div style={{ padding: "28px 16px", textAlign: "center", color: "#94A3B8", fontSize: "12px" }}>
@@ -383,7 +383,7 @@ export default function NewTrickPage() {
                     fontSize: "12.5px",
                     fontWeight: isCommon ? 700 : 500,
                     color: rowTextColor,
-                    maxWidth: "58%",
+                    maxWidth: "68%",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -393,34 +393,16 @@ export default function NewTrickPage() {
                   {item.company_name}
                 </span>
 
-                {/* Right: Optional 15m + 1h Label + NSE Symbol / Code */}
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  {isCommon && (
-                    <span
-                      style={{
-                        fontSize: "9.5px",
-                        fontWeight: 800,
-                        color: rowSymbolColor,
-                        background: "rgba(255,255,255,0.75)",
-                        border: `1px solid ${rowBorderColor}`,
-                        padding: "1px 5px",
-                        borderRadius: "6px",
-                        letterSpacing: "0.02em",
-                      }}
-                    >
-                      15m + 1h
-                    </span>
-                  )}
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: rowSymbolColor,
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.nse_symbol}
-                  </span>
+                {/* Right: NSE Symbol / Code */}
+                <span
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    color: rowSymbolColor,
+                    textAlign: "right",
+                  }}
+                >
+                  {item.nse_symbol}
                 </span>
               </Link>
             );

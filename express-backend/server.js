@@ -400,6 +400,16 @@ cron.schedule('0 16 * * 1-5', async () => {
   }
 }, { timezone: 'Asia/Kolkata' });
 
+// ── Daily 9:15 AM IST Reset for Trick 2 (starts fresh empty lists on trading days) ──
+cron.schedule('15 9 * * 1-5', () => {
+  try {
+    const { runDailyResetAt915 } = require('./chartink-backend-scanner');
+    runDailyResetAt915();
+  } catch (err) {
+    console.error('[TRICK2-RESET CRON] Error:', err.message);
+  }
+}, { timezone: 'Asia/Kolkata' });
+
 // ── Chartink Gap Up & Gap Down Scanner — 9:31 AM IST (with 9:35, 9:40, 9:45 retries) ──
 cron.schedule('31,35,40,45 9 * * 1-5', async () => {
   try {

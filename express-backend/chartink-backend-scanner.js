@@ -234,13 +234,87 @@ async function runChartinkBackendScan() {
 let is3CScanRunning = false;
 const completed3CSlots = new Set();
 
+function mergeAddOnlyBackend(existingList, newList, tradingDate) {
+  const seen = new Set();
+  const merged = [];
+  for (const item of existingList || []) {
+    if (item.trading_date && item.trading_date !== tradingDate) continue;
+    const sym = (item.nse_symbol || '').trim().toUpperCase();
+    if (sym && !seen.has(sym)) {
+      seen.add(sym);
+      merged.push({ ...item, nse_symbol: sym });
+    }
+  }
+  for (const item of newList || []) {
+    const sym = (item.nse_symbol || '').trim().toUpperCase();
+    if (sym && !seen.has(sym)) {
+      seen.add(sym);
+      merged.push({ ...item, nse_symbol: sym, trading_date: tradingDate });
+    }
+  }
+  return merged;
+}
+
 /**
- * Trick 2: Run 3-Candle Gap scans (15m, 1h, or ALL) with atomic current-snapshot replacement
+ * 9:15 AM IST Daily Reset for Trick 2:
+ * Clears current-day active lists on active NSE trading days (>= 9:15 AM IST)
+ * while preserving all historical detections in new_trick_3c_signals.
+ */
+function runDailyResetAt915() {
+  const ist = getISTDateParts();
+  if (!ist.isTradingDay) {
+    console.log(`[TRICK2-RESET] Skipping reset — ${ist.dateStr} (${ist.weekday}) is not a trading day.`);
+    return { resetPerformed: false, tradingDate: ist.dateStr };
+  }
+
+  const [hh, mm] = ist.timeStr.split(':').map(Number);
+  if (hh * 60 + mm < 9 * 60 + 15) {
+    return { resetPerformed: false, tradingDate: ist.dateStr };
+  }
+
+  const dataDir = path.resolve(__dirname, '../data');
+  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  const snapPath = path.join(dataDir, 'new_trick_3c_current.json');
+
+  let prev = null;
+  if (fs.existsSync(snapPath)) {
+    try {
+      prev = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
+    } catch (_) {}
+  }
+
+  if (!prev || prev.tradingDate !== ist.dateStr) {
+    const emptySnapshot = {
+      tradingDate: ist.dateStr,
+      updatedAt: new Date().toISOString(),
+      m15Up: [],
+      m15Down: [],
+      h1Up: [],
+      h1Down: [],
+      status: { m15Up: 'SUCCESS', m15Down: 'SUCCESS', h1Up: 'SUCCESS', h1Down: 'SUCCESS' },
+      scannerMeta: {
+        m15Up: { status: 'PENDING' },
+        m15Down: { status: 'PENDING' },
+        h1Up: { status: 'PENDING' },
+        h1Down: { status: 'PENDING' },
+      },
+    };
+    fs.writeFileSync(snapPath, JSON.stringify(emptySnapshot, null, 2), 'utf8');
+    console.log(`[TRICK2-RESET] 🌅 Daily 9:15 AM IST reset completed for ${ist.dateStr}`);
+    return { resetPerformed: true, tradingDate: ist.dateStr };
+  }
+  return { resetPerformed: false, tradingDate: ist.dateStr };
+}
+
+/**
+ * Trick 2: Run 3-Candle Gap scans (15m, 1h, or ALL) with DAILY ADD-ONLY persistence
  */
 async function runChartink3CBackendScan(options = {}) {
   const timeframe = options.timeframe || 'ALL';
   const ist = getISTDateParts();
   if (!ist.isTradingDay) return;
+
+  runDailyResetAt915();
 
   const slotKey = `${ist.dateStr}_${timeframe}_${ist.timeStr.slice(0, 5)}`;
   if (is3CScanRunning) {
@@ -314,14 +388,10 @@ async function runChartink3CBackendScan(options = {}) {
     const h1Up = r1hUp !== undefined ? (r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h', true) : null) : undefined;
     const h1Down = r1hDown !== undefined ? (r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h', true) : null) : undefined;
 
-    // 1. Atomically replace current snapshot in Neon DB (even when count is 0)
-    const replaceCurrent = async (scannerId, records) => {
+    // 1. Daily Add-Only Upsert into Neon DB new_trick_3c_current (never delete same-day records)
+    const upsertCurrentAddOnly = async (scannerId, records) => {
       if (records === undefined || records === null) return; // Skip if not scanned or failed
       try {
-        await pool.query(
-          `DELETE FROM new_trick_3c_current WHERE scanner_id = $1 AND trading_date = $2`,
-          [scannerId, ist.dateStr]
-        );
         for (const r of records) {
           await pool.query(
             `INSERT INTO new_trick_3c_current (
@@ -329,20 +399,20 @@ async function runChartink3CBackendScan(options = {}) {
               trading_date, candle3_close_time, status, data_source, price, change_percent
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'CURRENT', 'Chartink Futures', $8, $9)
             ON CONFLICT (scanner_id, nse_symbol, trading_date)
-            DO UPDATE SET company_name = EXCLUDED.company_name, price = EXCLUDED.price, change_percent = EXCLUDED.change_percent, updated_at = CURRENT_TIMESTAMP`,
+            DO UPDATE SET company_name = EXCLUDED.company_name, price = COALESCE(EXCLUDED.price, new_trick_3c_current.price), change_percent = COALESCE(EXCLUDED.change_percent, new_trick_3c_current.change_percent), updated_at = CURRENT_TIMESTAMP`,
             [scannerId, r.company_name, r.nse_symbol, r.direction, r.timeframe, ist.dateStr, nowIST, r.price, r.change_percent]
           );
         }
       } catch (e) {
-        console.warn(`[CHARTINK-3C CRON] Replace current error for ${scannerId}:`, e.message);
+        console.warn(`[CHARTINK-3C CRON] Add-only upsert error for ${scannerId}:`, e.message);
       }
     };
 
     await Promise.all([
-      replaceCurrent('bullish15m', m15Up),
-      replaceCurrent('bearish15m', m15Down),
-      replaceCurrent('bullish1h', h1Up),
-      replaceCurrent('bearish1h', h1Down),
+      upsertCurrentAddOnly('bullish15m', m15Up),
+      upsertCurrentAddOnly('bearish15m', m15Down),
+      upsertCurrentAddOnly('bullish1h', h1Up),
+      upsertCurrentAddOnly('bearish1h', h1Down),
     ]);
 
     // 2. Sync local current snapshot file (../data/new_trick_3c_current.json)
@@ -382,10 +452,10 @@ async function runChartink3CBackendScan(options = {}) {
         tradingDate: ist.dateStr,
         updatedAt: new Date().toISOString(),
         lastScannedAtIST: (m15Up !== undefined && m15Up !== null) ? lastScannedAtIST : prev?.lastScannedAtIST,
-        m15Up: m15Up !== undefined && m15Up !== null ? m15Up : (prev?.m15Up || []),
-        m15Down: m15Down !== undefined && m15Down !== null ? m15Down : (prev?.m15Down || []),
-        h1Up: h1Up !== undefined && h1Up !== null ? h1Up : (prev?.h1Up || []),
-        h1Down: h1Down !== undefined && h1Down !== null ? h1Down : (prev?.h1Down || []),
+        m15Up: m15Up !== undefined && m15Up !== null ? mergeAddOnlyBackend(prev?.m15Up || [], m15Up, ist.dateStr) : (prev?.m15Up || []),
+        m15Down: m15Down !== undefined && m15Down !== null ? mergeAddOnlyBackend(prev?.m15Down || [], m15Down, ist.dateStr) : (prev?.m15Down || []),
+        h1Up: h1Up !== undefined && h1Up !== null ? mergeAddOnlyBackend(prev?.h1Up || [], h1Up, ist.dateStr) : (prev?.h1Up || []),
+        h1Down: h1Down !== undefined && h1Down !== null ? mergeAddOnlyBackend(prev?.h1Down || [], h1Down, ist.dateStr) : (prev?.h1Down || []),
         status: {
           m15Up: m15Up === undefined ? (prev?.status?.m15Up || 'SUCCESS') : (m15Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED')),
           m15Down: m15Down === undefined ? (prev?.status?.m15Down || 'SUCCESS') : (m15Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED')),
@@ -440,6 +510,7 @@ async function runChartink3CBackendScan(options = {}) {
 module.exports = {
   runChartinkBackendScan,
   runChartink3CBackendScan,
+  runDailyResetAt915,
   getChartinkSession,
   queryScreener,
 };
