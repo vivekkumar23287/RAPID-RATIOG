@@ -134,7 +134,7 @@ let cachedSession: CachedSession | null = null;
 /**
  * Fetch or reuse CSRF token and session cookies from Chartink
  */
-async function getChartinkSession(forceFresh = false): Promise<{ csrfToken: string; cookies: string } | null> {
+export async function getChartinkSession(forceFresh = false): Promise<{ csrfToken: string; cookies: string } | null> {
   const now = Date.now();
   if (!forceFresh && cachedSession && cachedSession.expiresAt > now) {
     return { csrfToken: cachedSession.csrfToken, cookies: cachedSession.cookies };

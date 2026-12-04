@@ -41,6 +41,7 @@ export interface Trick2ScannerMeta {
   status: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
   lastScannedAtIST?: string;
   latestCandleTime?: string;
+  candleSlotKey?: string;
   evaluatedCount?: number;
   error?: string;
 }
@@ -761,6 +762,7 @@ export async function get3CGapSignals(params: {
         status: existing?.status || currentSnapshot.status?.[key] || "SUCCESS",
         lastScannedAtIST: existing?.lastScannedAtIST || lastScannedAtIST,
         latestCandleTime: existing?.latestCandleTime || items[0]?.candle3_close_time,
+        candleSlotKey: existing?.candleSlotKey,
         evaluatedCount: existing?.evaluatedCount,
         error: existing?.error || currentSnapshot.errors?.[key],
       };

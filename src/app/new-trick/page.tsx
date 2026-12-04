@@ -31,6 +31,7 @@ export default function NewTrickPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState<string>("");
+  const [refreshSeverity, setRefreshSeverity] = useState<"info" | "success" | "warning" | "error">("info");
 
   const dedupeItems = (items: CompanyItem[]): CompanyItem[] => {
     const seen = new Set<string>();
@@ -111,41 +112,62 @@ export default function NewTrickPage() {
     return () => clearInterval(interval);
   }, [loadInitialData]);
 
-  // Single refresh handler for entire page
+  // Smart refresh handler: checks Trick 1 first, then refreshes outdated Trick 2 scanners
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
-    setRefreshStatus("Scanning...");
+    setRefreshSeverity("info");
+    setRefreshStatus("Checking Trick 1...");
+
+    const stepTimer = setTimeout(() => {
+      setRefreshStatus("Refreshing Trick 2...");
+    }, 450);
 
     try {
-      const gapRes = await fetch("/api/new-trick/manual-scan", { method: "POST" });
-      const data = await gapRes.json();
-      if (gapRes.ok && data.success) {
-        setGapUps(data.gapUps || []);
-        setGapDowns(data.gapDowns || []);
-        setIsPendingT1(false);
+      const res = await fetch("/api/new-trick/refresh", {
+        method: "POST",
+        cache: "no-store",
+      });
+      clearTimeout(stepTimer);
+      const data = await res.json();
 
-        setM15Up(dedupeItems(data.m15Up || []));
-        setM15Down(dedupeItems(data.m15Down || []));
-        setH1Up(dedupeItems(data.h1Up || []));
-        setH1Down(dedupeItems(data.h1Down || []));
+      if (data.trick1) {
+        if (data.trick1.gapUps?.length > 0 || data.trick1.status === "updated" || data.trick1.status === "cached") {
+          setGapUps(data.trick1.gapUps || []);
+          setGapDowns(data.trick1.gapDowns || []);
+          setIsPendingT1(false);
+        }
+      }
+
+      if (data.trick2) {
+        setM15Up(dedupeItems(data.trick2.m15Up || []));
+        setM15Down(dedupeItems(data.trick2.m15Down || []));
+        setH1Up(dedupeItems(data.trick2.h1Up || []));
+        setH1Down(dedupeItems(data.trick2.h1Down || []));
         setIsPendingT2(false);
-        setM15UpLastScannedAt(data.m15UpLastScannedAt || null);
-        setM15UpStatus(data.m15UpStatus || "SUCCESS");
-        setM15UpError(data.m15UpError || null);
-        if (data.scannerMeta) setScannerMeta(data.scannerMeta);
+        setM15UpLastScannedAt(data.trick2.lastScannedAtIST || data.lastRefreshedAtIST || null);
+        if (data.trick2.scannerMeta) {
+          setScannerMeta(data.trick2.scannerMeta);
+          setM15UpStatus(data.trick2.scannerMeta.m15Up?.status || "SUCCESS");
+          setM15UpError(data.trick2.scannerMeta.m15Up?.error || null);
+        }
+      }
 
-        setRefreshStatus(`Refreshed at ${data.lastRefreshedAt}`);
+      if (!res.ok || !data.success) {
+        setRefreshSeverity("error");
+        setRefreshStatus("Refresh failed — previous data preserved");
+      } else if (data.partialFailure) {
+        setRefreshSeverity("warning");
+        setRefreshStatus(`Partial refresh at ${data.lastRefreshedAtIST} (some scanners stale)`);
       } else {
-        setRefreshStatus("Refresh failed");
-        setM15UpStatus("FAILED");
-        setM15UpError(data.error || "Manual scan failed");
+        setRefreshSeverity("success");
+        setRefreshStatus(`Last refreshed: ${data.lastRefreshedAtIST}`);
       }
     } catch (err: any) {
+      clearTimeout(stepTimer);
       console.error("[New Trick] Refresh failed:", err);
-      setRefreshStatus("Refresh failed");
-      setM15UpStatus("FAILED");
-      setM15UpError(err.message || "Network error");
+      setRefreshSeverity("error");
+      setRefreshStatus("Refresh failed — previous data preserved");
     } finally {
       setRefreshing(false);
     }
@@ -411,13 +433,20 @@ export default function NewTrickPage() {
             </h1>
           </div>
 
-          {/* Single Refresh Button and IST Timestamp */}
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          {/* Smart Refresh Data Button and IST Timestamp */}
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "flex-end" }}>
             {refreshStatus && (
               <span
                 style={{
                   fontSize: "12px",
-                  color: refreshStatus.includes("failed") ? "#EF4444" : "#64748B",
+                  color:
+                    refreshSeverity === "error"
+                      ? "#DC2626"
+                      : refreshSeverity === "warning"
+                        ? "#D97706"
+                        : refreshSeverity === "success"
+                          ? "#059669"
+                          : "#64748B",
                   fontWeight: 600,
                   whiteSpace: "nowrap",
                 }}
@@ -428,29 +457,34 @@ export default function NewTrickPage() {
             <button
               onClick={handleRefresh}
               disabled={refreshing}
-              title="Refresh Scanner"
+              title="Check Trick 1 and refresh Trick 2 scanners"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: "34px",
+                gap: "6px",
                 height: "34px",
+                padding: "0 14px",
                 borderRadius: "8px",
                 border: "1px solid #CBD5E1",
-                backgroundColor: refreshing ? "#F1F5F9" : "#FFFFFF",
-                color: "#334155",
+                backgroundColor: refreshing ? "#F8FAFC" : "#FFFFFF",
+                color: "#0F2044",
+                fontSize: "12.5px",
+                fontWeight: 700,
                 cursor: refreshing ? "not-allowed" : "pointer",
+                opacity: refreshing ? 0.75 : 1,
                 boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
                 transition: "all 0.15s ease",
               }}
             >
               <ArrowClockwise
-                size={16}
+                size={15}
                 weight="bold"
                 style={{
                   animation: refreshing ? "spin 0.8s linear infinite" : "none",
                 }}
               />
+              <span>Refresh Data</span>
             </button>
           </div>
         </div>
