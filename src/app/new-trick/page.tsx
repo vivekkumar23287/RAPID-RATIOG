@@ -150,6 +150,50 @@ export default function NewTrickPage() {
     }
   };
 
+  // Prioritize companies common between 15m and 1h of the same direction at the top of each box.
+  // Only mark/sort as common when both scanners have fresh, non-stale, non-failed data.
+  const isBullishCommonEligible =
+    m15UpStatus !== "STALE" &&
+    m15UpStatus !== "FAILED" &&
+    scannerMeta.h1Up?.status !== "STALE" &&
+    scannerMeta.h1Up?.status !== "FAILED" &&
+    m15Up.length > 0 &&
+    h1Up.length > 0;
+
+  const isBearishCommonEligible =
+    scannerMeta.m15Down?.status !== "STALE" &&
+    scannerMeta.m15Down?.status !== "FAILED" &&
+    scannerMeta.h1Down?.status !== "STALE" &&
+    scannerMeta.h1Down?.status !== "FAILED" &&
+    m15Down.length > 0 &&
+    h1Down.length > 0;
+
+  const h1UpSet = new Set(h1Up.map((i) => i.nse_symbol.toUpperCase()));
+  const m15UpSet = new Set(m15Up.map((i) => i.nse_symbol.toUpperCase()));
+  const commonBullishSet = isBullishCommonEligible
+    ? new Set([...m15UpSet].filter((s) => h1UpSet.has(s)))
+    : new Set<string>();
+
+  const h1DownSet = new Set(h1Down.map((i) => i.nse_symbol.toUpperCase()));
+  const m15DownSet = new Set(m15Down.map((i) => i.nse_symbol.toUpperCase()));
+  const commonBearishSet = isBearishCommonEligible
+    ? new Set([...m15DownSet].filter((s) => h1DownSet.has(s)))
+    : new Set<string>();
+
+  const prioritizeCommon = (primary: CompanyItem[], commonSet: Set<string>): CompanyItem[] => {
+    if (commonSet.size === 0) return primary;
+    return [...primary].sort((a, b) => {
+      const aCommon = commonSet.has(a.nse_symbol.toUpperCase());
+      const bCommon = commonSet.has(b.nse_symbol.toUpperCase());
+      return Number(bCommon) - Number(aCommon);
+    });
+  };
+
+  const sortedM15Up = prioritizeCommon(m15Up, commonBullishSet);
+  const sortedH1Up = prioritizeCommon(h1Up, commonBullishSet);
+  const sortedM15Down = prioritizeCommon(m15Down, commonBearishSet);
+  const sortedH1Down = prioritizeCommon(h1Down, commonBearishSet);
+
   // Reusable compact table component styled with the Tricks page white theme
   const renderTableSection = (
     title: string,
@@ -161,6 +205,7 @@ export default function NewTrickPage() {
       lastScannedAtIST?: string | null;
       status?: "SUCCESS" | "STALE" | "FAILED" | "PENDING";
       error?: string | null;
+      commonSymbols?: Set<string>;
     }
   ) => (
     <div
@@ -285,53 +330,74 @@ export default function NewTrickPage() {
             No companies found
           </div>
         ) : (
-          items.map((item, idx) => (
-            <Link
-              key={`${item.nse_symbol}-${idx}`}
-              href={`/stock/${encodeURIComponent(item.nse_symbol)}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                height: "36px",
-                padding: "0 16px",
-                borderBottom: idx === items.length - 1 ? "none" : "1px solid #F1F5F9",
-                textDecoration: "none",
-                background: "#FFFFFF",
-                transition: "background 0.12s ease",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = badgeBg)}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "#FFFFFF")}
-            >
-              {/* Left: Company Name */}
-              <span
+          items.map((item, idx) => {
+            const isCommon = meta?.commonSymbols?.has(item.nse_symbol) ?? false;
+            return (
+              <Link
+                key={`${item.nse_symbol}-${idx}`}
+                href={`/stock/${encodeURIComponent(item.nse_symbol)}`}
                 style={{
-                  fontSize: "12.5px",
-                  fontWeight: 500,
-                  color: "#334155",
-                  maxWidth: "68%",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  textAlign: "left",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  height: "36px",
+                  padding: "0 16px",
+                  borderBottom: idx === items.length - 1 ? "none" : "1px solid #F1F5F9",
+                  textDecoration: "none",
+                  background: isCommon ? badgeBg : "#FFFFFF",
+                  transition: "background 0.12s ease",
                 }}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = badgeBg)}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = isCommon ? badgeBg : "#FFFFFF")}
               >
-                {item.company_name}
-              </span>
+                {/* Left: Company Name */}
+                <span
+                  style={{
+                    fontSize: "12.5px",
+                    fontWeight: isCommon ? 700 : 500,
+                    color: isCommon ? "#0F2044" : "#334155",
+                    maxWidth: "60%",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    textAlign: "left",
+                  }}
+                >
+                  {item.company_name}
+                </span>
 
-              {/* Right: NSE Symbol / Code */}
-              <span
-                style={{
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  color: "#0F2044",
-                  textAlign: "right",
-                }}
-              >
-                {item.nse_symbol}
-              </span>
-            </Link>
-          ))
+                {/* Right: Optional Common Badge + NSE Symbol / Code */}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  {isCommon && (
+                    <span
+                      style={{
+                        fontSize: "9.5px",
+                        fontWeight: 800,
+                        color: accentColor,
+                        background: "#FFFFFF",
+                        border: `1px solid ${accentColor}40`,
+                        padding: "1px 5px",
+                        borderRadius: "6px",
+                        letterSpacing: "0.02em",
+                      }}
+                    >
+                      15m + 1h
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#0F2044",
+                      textAlign: "right",
+                    }}
+                  >
+                    {item.nse_symbol}
+                  </span>
+                </span>
+              </Link>
+            );
+          })
         )}
       </div>
     </div>
@@ -456,7 +522,7 @@ export default function NewTrickPage() {
           >
             {renderTableSection(
               "15-Minute Bullish",
-              m15Up,
+              sortedM15Up,
               "#10B981",
               "rgba(16,185,129,0.08)",
               isPendingT2,
@@ -464,31 +530,32 @@ export default function NewTrickPage() {
                 lastScannedAtIST: m15UpLastScannedAt,
                 status: m15UpStatus,
                 error: m15UpError,
+                commonSymbols: commonBullishSet,
               }
             )}
             {renderTableSection(
               "15-Minute Bearish",
-              m15Down,
+              sortedM15Down,
               "#EF4444",
               "rgba(239,68,68,0.08)",
               isPendingT2,
-              scannerMeta.m15Down
+              { ...scannerMeta.m15Down, commonSymbols: commonBearishSet }
             )}
             {renderTableSection(
               "1-Hour Bullish",
-              h1Up,
+              sortedH1Up,
               "#10B981",
               "rgba(16,185,129,0.08)",
               isPendingT2,
-              scannerMeta.h1Up
+              { ...scannerMeta.h1Up, commonSymbols: commonBullishSet }
             )}
             {renderTableSection(
               "1-Hour Bearish",
-              h1Down,
+              sortedH1Down,
               "#EF4444",
               "rgba(239,68,68,0.08)",
               isPendingT2,
-              scannerMeta.h1Down
+              { ...scannerMeta.h1Down, commonSymbols: commonBearishSet }
             )}
           </div>
         </div>
