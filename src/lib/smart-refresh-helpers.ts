@@ -124,3 +124,68 @@ export function isTrick2ScannerFresh(
   if (!meta) return false;
   return meta.status === "SUCCESS" && meta.candleSlotKey === expectedSlotKey;
 }
+
+/**
+ * Compute the next expected scan time string in IST for display in the UI.
+ */
+export function getNextExpectedScanIST(now: Date = new Date()): string {
+  const info = getISTMarketTime(now);
+  if (!info.isTradingDay) {
+    return "Next trading day 09:31:00 IST";
+  }
+
+  const totalMin = info.hour * 60 + info.minute;
+  if (totalMin < 9 * 60 + 31) {
+    return "Today 09:31:00 IST (Trick 1)";
+  }
+  if (totalMin >= 15 * 60 + 31) {
+    return "Next trading day 09:31:00 IST";
+  }
+
+  // Next 15-minute close + 1 minute finalization delay
+  const currentSlot = Math.floor(totalMin / 15) * 15;
+  const nextClose = currentSlot + 15;
+  const nextScanMin = Math.min(nextClose + 1, 15 * 60 + 31);
+  const hh = String(Math.floor(nextScanMin / 60)).padStart(2, "0");
+  const mm = String(nextScanMin % 60).padStart(2, "0");
+  return `Today ${hh}:${mm}:00 IST`;
+}
+
+/**
+ * Detect if a scheduled 15m or 1h scan is missed/outdated during active market hours.
+ */
+export function getMissedScanWarning(params: {
+  now?: Date;
+  m15Meta?: ScannerFreshnessMeta;
+  h1Meta?: ScannerFreshnessMeta;
+}): string | null {
+  const now = params.now ?? new Date();
+  const info = getISTMarketTime(now);
+  if (!info.isTradingDay) return null;
+
+  const totalMin = info.hour * 60 + info.minute;
+  if (totalMin < 10 * 60 + 2 || totalMin > 15 * 60 + 35) return null;
+
+  const slot15m = getLatestCompleted15mSlot(now);
+  const slot1h = getLatestCompleted1hSlot(now);
+
+  const missed15m =
+    params.m15Meta?.candleSlotKey &&
+    params.m15Meta.candleSlotKey !== slot15m.slotKey &&
+    info.minute % 15 >= 2;
+  const missed1h =
+    params.h1Meta?.candleSlotKey &&
+    params.h1Meta.candleSlotKey !== slot1h.slotKey &&
+    totalMin >= 10 * 60 + 2;
+
+  if (missed15m && missed1h) {
+    return `Scheduled 15m (${slot15m.candleLabel}) and 1h (${slot1h.candleLabel}) scans are pending/missed. Click Refresh Data to sync.`;
+  }
+  if (missed15m) {
+    return `Scheduled 15m scan (${slot15m.candleLabel}) is pending/missed. Click Refresh Data to sync.`;
+  }
+  if (missed1h) {
+    return `Scheduled 1h scan (${slot1h.candleLabel}) is pending/missed. Click Refresh Data to sync.`;
+  }
+  return null;
+}

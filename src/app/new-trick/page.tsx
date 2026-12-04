@@ -32,6 +32,10 @@ export default function NewTrickPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState<string>("");
   const [refreshSeverity, setRefreshSeverity] = useState<"info" | "success" | "warning" | "error">("info");
+  const [trick1LastScannedAt, setTrick1LastScannedAt] = useState<string | null>(null);
+  const [trick1Status, setTrick1Status] = useState<string>("PENDING");
+  const [nextExpectedScanIST, setNextExpectedScanIST] = useState<string>("");
+  const [missedScanWarning, setMissedScanWarning] = useState<string | null>(null);
 
   const dedupeItems = (items: CompanyItem[]): CompanyItem[] => {
     const seen = new Set<string>();
@@ -66,6 +70,10 @@ export default function NewTrickPage() {
           setM15UpStatus(data.m15UpStatus || (data.isPendingT2 ? "PENDING" : "SUCCESS"));
           setM15UpError(data.m15UpError || null);
           if (data.scannerMeta) setScannerMeta(data.scannerMeta);
+          if (data.trick1LastScannedAt !== undefined) setTrick1LastScannedAt(data.trick1LastScannedAt);
+          if (data.trick1Status) setTrick1Status(data.trick1Status);
+          if (data.nextExpectedScanIST) setNextExpectedScanIST(data.nextExpectedScanIST);
+          setMissedScanWarning(data.missedScanWarning || null);
 
           if (data.lastRefreshedAt) {
             setRefreshStatus(`Refreshed at ${data.lastRefreshedAt}`);
@@ -103,6 +111,14 @@ export default function NewTrickPage() {
               setM15UpStatus(data.m15UpStatus || (data.isPendingT2 ? "PENDING" : "SUCCESS"));
               setM15UpError(data.m15UpError || null);
               if (data.scannerMeta) setScannerMeta(data.scannerMeta);
+              if (data.trick1LastScannedAt !== undefined) setTrick1LastScannedAt(data.trick1LastScannedAt);
+              if (data.trick1Status) setTrick1Status(data.trick1Status);
+              if (data.nextExpectedScanIST) setNextExpectedScanIST(data.nextExpectedScanIST);
+              setMissedScanWarning(data.missedScanWarning || null);
+          if (data.trick1LastScannedAt !== undefined) setTrick1LastScannedAt(data.trick1LastScannedAt);
+          if (data.trick1Status) setTrick1Status(data.trick1Status);
+          if (data.nextExpectedScanIST) setNextExpectedScanIST(data.nextExpectedScanIST);
+          setMissedScanWarning(data.missedScanWarning || null);
             }
           })
           .catch(() => {});
@@ -120,7 +136,7 @@ export default function NewTrickPage() {
     setRefreshStatus("Checking Trick 1...");
 
     const stepTimer = setTimeout(() => {
-      setRefreshStatus("Refreshing Trick 2...");
+      setRefreshStatus("Checking Trick 2...");
     }, 450);
 
     try {
@@ -137,6 +153,8 @@ export default function NewTrickPage() {
           setGapDowns(data.trick1.gapDowns || []);
           setIsPendingT1(false);
         }
+        if (data.trick1.lastScannedAtIST) setTrick1LastScannedAt(data.trick1.lastScannedAtIST);
+        setTrick1Status(data.trick1.status === "failed" ? "FAILED" : data.trick1.status === "stale" ? "STALE" : "SUCCESS");
       }
 
       if (data.trick2) {
@@ -161,7 +179,8 @@ export default function NewTrickPage() {
         setRefreshStatus(`Partial refresh at ${data.lastRefreshedAtIST} (some scanners stale)`);
       } else {
         setRefreshSeverity("success");
-        setRefreshStatus(`Last refreshed: ${data.lastRefreshedAtIST}`);
+        setRefreshStatus(`Refresh Complete (${data.lastRefreshedAtIST})`);
+        setMissedScanWarning(null);
       }
     } catch (err: any) {
       clearTimeout(stepTimer);
@@ -415,16 +434,18 @@ export default function NewTrickPage() {
     <div style={{ minHeight: "100vh", backgroundColor: "#F8FAFC", color: "#0F2044" }}>
       <Navbar />
 
-      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "28px 20px 60px" }}>
-        {/* Top Header Row: Title & Single Refresh Action */}
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "90px 20px 60px" }}>
+        {/* Top Header Row: Title & Single Refresh Action (positioned cleanly below fixed 64px Navbar) */}
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            paddingBottom: "18px",
+            flexWrap: "wrap",
+            gap: "12px",
+            paddingBottom: "16px",
             borderBottom: "1px solid #E2E8F0",
-            marginBottom: "28px",
+            marginBottom: "16px",
           }}
         >
           <div>
@@ -488,6 +509,63 @@ export default function NewTrickPage() {
             </button>
           </div>
         </div>
+
+        {/* Backend Scan Timestamps & Schedule Status Strip */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "10px",
+            background: "#FFFFFF",
+            border: "1px solid #E2E8F0",
+            borderRadius: "12px",
+            padding: "10px 14px",
+            marginBottom: "24px",
+            fontSize: "11.5px",
+            color: "#475569",
+          }}
+        >
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "center" }}>
+            <span>
+              <strong style={{ color: "#0F2044" }}>Trick 1:</strong>{" "}
+              {trick1LastScannedAt || "Pending"} ({trick1Status})
+            </span>
+            <span>
+              <strong style={{ color: "#0F2044" }}>Trick 2 (15m):</strong>{" "}
+              {scannerMeta.m15Up?.lastScannedAtIST || m15UpLastScannedAt || "Pending"} (
+              {m15UpStatus === "SUCCESS" ? "Current" : m15UpStatus})
+            </span>
+            <span>
+              <strong style={{ color: "#0F2044" }}>Trick 2 (1h):</strong>{" "}
+              {scannerMeta.h1Up?.lastScannedAtIST || m15UpLastScannedAt || "Pending"} (
+              {(scannerMeta.h1Up?.status || "PENDING") === "SUCCESS" ? "Current" : (scannerMeta.h1Up?.status || "PENDING")})
+            </span>
+          </div>
+          {nextExpectedScanIST && (
+            <span style={{ color: "#64748B", fontWeight: 600 }}>
+              Next scan: {nextExpectedScanIST}
+            </span>
+          )}
+        </div>
+
+        {missedScanWarning && (
+          <div
+            style={{
+              background: "#FFFBEB",
+              border: "1px solid #FDE68A",
+              color: "#92400E",
+              borderRadius: "10px",
+              padding: "8px 14px",
+              marginBottom: "20px",
+              fontSize: "12px",
+              fontWeight: 600,
+            }}
+          >
+            {missedScanWarning}
+          </div>
+        )}
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
         {/* STRATEGY 1: TRICK 1 — GAP UP & DOWN */}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getGapSignals, get3CGapSignals } from "@/lib/new-trick-db";
+import { getGapSignals, get3CGapSignals, getScannerStatusSummary } from "@/lib/new-trick-db";
+import { getNextExpectedScanIST, getMissedScanWarning } from "@/lib/smart-refresh-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -8,10 +9,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || undefined;
 
-    // Fetch both Trick 1 (Gap Up & Down) and Trick 2 (3-Candle Gap) concurrently
-    let [t1Results, t2Results] = await Promise.all([
+    // Fetch Trick 1, Trick 2, and latest scan log status concurrently
+    let [t1Results, t2Results, statusSummary] = await Promise.all([
       getGapSignals({ date }),
       get3CGapSignals({ date }),
+      getScannerStatusSummary(),
     ]);
 
     // Trigger initial scan if Trick 1 is empty OR Trick 2 hasn't been scanned today yet (isPending)
@@ -44,12 +46,22 @@ export async function GET(req: NextRequest) {
       hour12: true,
     });
 
+    const nextExpectedScanIST = getNextExpectedScanIST();
+    const missedScanWarning = getMissedScanWarning({
+      m15Meta: t2Results.scannerMeta?.m15Up,
+      h1Meta: t2Results.scannerMeta?.h1Up,
+    });
+
     return NextResponse.json({
       success: true,
       date: t1Results.date,
       isToday: t1Results.isToday,
       isPendingT1: t1Results.isPending,
       isPendingT2: t2Results.isPending,
+      trick1LastScannedAt: statusSummary.lastScanTime || null,
+      trick1Status: statusSummary.lastScanStatus || (t1Results.isPending ? "PENDING" : "SUCCESS"),
+      nextExpectedScanIST,
+      missedScanWarning,
       m15UpLastScannedAt: t2Results.lastScannedAtIST || null,
       m15UpStatus: t2Results.m15UpStatus || (t2Results.isPending ? "PENDING" : "SUCCESS"),
       m15UpError: t2Results.m15UpError || null,

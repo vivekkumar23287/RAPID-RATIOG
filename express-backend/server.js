@@ -410,7 +410,7 @@ cron.schedule('31,35,40,45 9 * * 1-5', async () => {
   }
 }, { timezone: 'Asia/Kolkata' });
 
-// ── Chartink 3-Candle Gap Scanner — Every 15 min at :01, :16, :31, :46 from 9:31 AM to 3:30 PM IST ──
+// ── Chartink 3-Candle Gap 15m Scanners — Every 15 min at :01, :16, :31, :46 from 9:31 AM to 3:35 PM IST ──
 cron.schedule('1,16,31,46 9-15 * * 1-5', async () => {
   const d = new Date();
   const opts = { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false };
@@ -423,9 +423,28 @@ cron.schedule('1,16,31,46 9-15 * * 1-5', async () => {
 
   try {
     const { runChartink3CBackendScan } = require('./chartink-backend-scanner');
-    await runChartink3CBackendScan();
+    await runChartink3CBackendScan({ timeframe: '15m' });
   } catch (err) {
-    console.error('[CHARTINK-3C CRON] Error executing 3C scan:', err.message);
+    console.error('[CHARTINK-3C CRON 15m] Error executing 15m scan:', err.message);
+  }
+}, { timezone: 'Asia/Kolkata' });
+
+// ── Chartink 3-Candle Gap 1h Scanners — Hourly at 10:01, 11:01, 12:01, 13:01, 14:01, 15:01, and 15:31 IST ──
+cron.schedule('1 10-15 * * 1-5', async () => {
+  try {
+    const { runChartink3CBackendScan } = require('./chartink-backend-scanner');
+    await runChartink3CBackendScan({ timeframe: '1h' });
+  } catch (err) {
+    console.error('[CHARTINK-3C CRON 1h] Error executing 1h scan:', err.message);
+  }
+}, { timezone: 'Asia/Kolkata' });
+
+cron.schedule('31 15 * * 1-5', async () => {
+  try {
+    const { runChartink3CBackendScan } = require('./chartink-backend-scanner');
+    await runChartink3CBackendScan({ timeframe: '1h' });
+  } catch (err) {
+    console.error('[CHARTINK-3C CRON 1h-close] Error executing 15:31 1h scan:', err.message);
   }
 }, { timezone: 'Asia/Kolkata' });
 

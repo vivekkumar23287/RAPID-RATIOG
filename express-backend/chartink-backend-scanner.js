@@ -235,13 +235,14 @@ let is3CScanRunning = false;
 const completed3CSlots = new Set();
 
 /**
- * Trick 2: Run 3-Candle Gap scans (15m & 1h) with atomic current-snapshot replacement
+ * Trick 2: Run 3-Candle Gap scans (15m, 1h, or ALL) with atomic current-snapshot replacement
  */
-async function runChartink3CBackendScan() {
+async function runChartink3CBackendScan(options = {}) {
+  const timeframe = options.timeframe || 'ALL';
   const ist = getISTDateParts();
   if (!ist.isTradingDay) return;
 
-  const slotKey = `${ist.dateStr}_${ist.timeStr.slice(0, 5)}`;
+  const slotKey = `${ist.dateStr}_${timeframe}_${ist.timeStr.slice(0, 5)}`;
   if (is3CScanRunning) {
     console.log('[CHARTINK-3C CRON] Skipping overlapping 3C scan (already running).');
     return;
@@ -253,16 +254,19 @@ async function runChartink3CBackendScan() {
 
   is3CScanRunning = true;
   try {
-    console.log(`[CHARTINK-3C CRON] 🚀 Starting 3-Candle Gap scan at ${ist.timeStr} IST...`);
+    console.log(`[CHARTINK-3C CRON] 🚀 Starting 3-Candle Gap scan (${timeframe}) at ${ist.timeStr} IST...`);
 
     const session = await getChartinkSession();
     if (!session) return;
 
+    const run15m = timeframe === '15m' || timeframe === 'ALL';
+    const run1h = timeframe === '1h' || timeframe === 'ALL';
+
     const [r15Up, r15Down, r1hUp, r1hDown] = await Promise.all([
-      queryScreener(CHARTINK_CLAUSE_3C_15M_BULLISH, session),
-      queryScreener(CHARTINK_CLAUSE_3C_15M_BEARISH, session),
-      queryScreener(CHARTINK_CLAUSE_3C_1H_BULLISH, session),
-      queryScreener(CHARTINK_CLAUSE_3C_1H_BEARISH, session)
+      run15m ? queryScreener(CHARTINK_CLAUSE_3C_15M_BULLISH, session) : Promise.resolve(undefined),
+      run15m ? queryScreener(CHARTINK_CLAUSE_3C_15M_BEARISH, session) : Promise.resolve(undefined),
+      run1h ? queryScreener(CHARTINK_CLAUSE_3C_1H_BULLISH, session) : Promise.resolve(undefined),
+      run1h ? queryScreener(CHARTINK_CLAUSE_3C_1H_BEARISH, session) : Promise.resolve(undefined),
     ]);
 
     const lastScannedAtIST = `${ist.timeStr} IST`;
@@ -305,14 +309,14 @@ async function runChartink3CBackendScan() {
       return out;
     };
 
-    const m15Up = r15Up !== null ? normalizeAndDedupe(r15Up, 'BULLISH', '15m', true) : null;
-    const m15Down = r15Down !== null ? normalizeAndDedupe(r15Down, 'BEARISH', '15m', true) : null;
-    const h1Up = r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h', true) : null;
-    const h1Down = r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h', true) : null;
+    const m15Up = r15Up !== undefined ? (r15Up !== null ? normalizeAndDedupe(r15Up, 'BULLISH', '15m', true) : null) : undefined;
+    const m15Down = r15Down !== undefined ? (r15Down !== null ? normalizeAndDedupe(r15Down, 'BEARISH', '15m', true) : null) : undefined;
+    const h1Up = r1hUp !== undefined ? (r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h', true) : null) : undefined;
+    const h1Down = r1hDown !== undefined ? (r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h', true) : null) : undefined;
 
     // 1. Atomically replace current snapshot in Neon DB (even when count is 0)
     const replaceCurrent = async (scannerId, records) => {
-      if (records === null) return; // Skip replacing if this scanner failed
+      if (records === undefined || records === null) return; // Skip if not scanned or failed
       try {
         await pool.query(
           `DELETE FROM new_trick_3c_current WHERE scanner_id = $1 AND trading_date = $2`,
@@ -353,19 +357,46 @@ async function runChartink3CBackendScan() {
           if (parsed && parsed.tradingDate === ist.dateStr) prev = parsed;
         } catch (_) {}
       }
+      const [hh, mm] = ist.timeStr.split(':').map(Number);
+      const totalMin = hh * 60 + mm;
+      const capped15 = Math.min(totalMin, 15 * 60 + 30);
+      const s15 = Math.floor(capped15 / 15) * 15;
+      const slot15Label = `${String(Math.floor(s15 / 60)).padStart(2, '0')}:${String(s15 % 60).padStart(2, '0')}`;
+      const slot15Key = `${ist.dateStr}_15m_${slot15Label}`;
+      const slot1hLabel = totalMin >= 15 * 60 + 30 ? '15:30' : `${String(hh).padStart(2, '0')}:00`;
+      const slot1hKey = `${ist.dateStr}_1h_${slot1hLabel}`;
+
+      const prevMeta = prev?.scannerMeta || {};
+      const buildMeta = (val, prevItem, slotKeyVal, slotLabelVal) => {
+        if (val === undefined) return prevItem || { status: 'PENDING' };
+        if (val === null) return { ...(prevItem || {}), status: prevItem ? 'STALE' : 'FAILED' };
+        return {
+          status: 'SUCCESS',
+          lastScannedAtIST,
+          latestCandleTime: `${slotLabelVal} IST`,
+          candleSlotKey: slotKeyVal,
+        };
+      };
+
       const snapshot = {
         tradingDate: ist.dateStr,
         updatedAt: new Date().toISOString(),
-        lastScannedAtIST: m15Up !== null ? lastScannedAtIST : prev?.lastScannedAtIST,
-        m15Up: m15Up !== null ? m15Up : (prev?.m15Up || []),
-        m15Down: m15Down !== null ? m15Down : (prev?.m15Down || []),
-        h1Up: h1Up !== null ? h1Up : (prev?.h1Up || []),
-        h1Down: h1Down !== null ? h1Down : (prev?.h1Down || []),
+        lastScannedAtIST: (m15Up !== undefined && m15Up !== null) ? lastScannedAtIST : prev?.lastScannedAtIST,
+        m15Up: m15Up !== undefined && m15Up !== null ? m15Up : (prev?.m15Up || []),
+        m15Down: m15Down !== undefined && m15Down !== null ? m15Down : (prev?.m15Down || []),
+        h1Up: h1Up !== undefined && h1Up !== null ? h1Up : (prev?.h1Up || []),
+        h1Down: h1Down !== undefined && h1Down !== null ? h1Down : (prev?.h1Down || []),
         status: {
-          m15Up: m15Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
-          m15Down: m15Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
-          h1Up: h1Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
-          h1Down: h1Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED'),
+          m15Up: m15Up === undefined ? (prev?.status?.m15Up || 'SUCCESS') : (m15Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED')),
+          m15Down: m15Down === undefined ? (prev?.status?.m15Down || 'SUCCESS') : (m15Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED')),
+          h1Up: h1Up === undefined ? (prev?.status?.h1Up || 'SUCCESS') : (h1Up !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED')),
+          h1Down: h1Down === undefined ? (prev?.status?.h1Down || 'SUCCESS') : (h1Down !== null ? 'SUCCESS' : (prev ? 'STALE' : 'FAILED')),
+        },
+        scannerMeta: {
+          m15Up: buildMeta(m15Up, prevMeta.m15Up, slot15Key, slot15Label),
+          m15Down: buildMeta(m15Down, prevMeta.m15Down, slot15Key, slot15Label),
+          h1Up: buildMeta(h1Up, prevMeta.h1Up, slot1hKey, slot1hLabel),
+          h1Down: buildMeta(h1Down, prevMeta.h1Down, slot1hKey, slot1hLabel),
         },
       };
       fs.writeFileSync(snapPath, JSON.stringify(snapshot, null, 2), 'utf8');
