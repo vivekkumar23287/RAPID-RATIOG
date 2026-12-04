@@ -366,34 +366,16 @@ export default function NewTrickPage() {
                   {item.company_name}
                 </span>
 
-                {/* Right: Optional Common Badge + NSE Symbol / Code */}
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  {isCommon && (
-                    <span
-                      style={{
-                        fontSize: "9.5px",
-                        fontWeight: 800,
-                        color: accentColor,
-                        background: "#FFFFFF",
-                        border: `1px solid ${accentColor}40`,
-                        padding: "1px 5px",
-                        borderRadius: "6px",
-                        letterSpacing: "0.02em",
-                      }}
-                    >
-                      15m + 1h
-                    </span>
-                  )}
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#0F2044",
-                      textAlign: "right",
-                    }}
-                  >
-                    {item.nse_symbol}
-                  </span>
+                {/* Right: NSE Symbol / Code */}
+                <span
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    color: "#0F2044",
+                    textAlign: "right",
+                  }}
+                >
+                  {item.nse_symbol}
                 </span>
               </Link>
             );
