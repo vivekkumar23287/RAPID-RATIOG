@@ -72,7 +72,7 @@ export default function SMCOverlay({
         zIndex: 20,
       }}
     >
-        {/* 1. Order Blocks (OB) — light green/red soft transparent zones, no text labels */}
+        {/* 1. Order Blocks (OB) — soft pastel blue/orange zones (25-35% opacity), no text labels */}
         {settings.orderBlocks &&
           smcData.orderBlocks?.map((ob: any) => {
             const yTop = priceToCoordinate(ob.top);
@@ -92,14 +92,14 @@ export default function SMCOverlay({
                 y={Math.min(yTop, yBottom)}
                 width={width}
                 height={Math.max(2, height)}
-                fill={isBull ? "rgba(183, 228, 199, 0.35)" : "rgba(255, 179, 179, 0.35)"}
-                stroke={isBull ? "rgba(183, 228, 199, 0.75)" : "rgba(255, 179, 179, 0.75)"}
+                fill={isBull ? "rgba(147, 197, 253, 0.30)" : "rgba(253, 186, 116, 0.30)"}
+                stroke={isBull ? "rgba(147, 197, 253, 0.75)" : "rgba(253, 186, 116, 0.75)"}
                 strokeWidth="1"
               />
             );
           })}
 
-        {/* 2. Fair Value Gaps (FVG) — darker saturated green/red zones, no text labels */}
+        {/* 2. Fair Value Gaps (FVG) — strong emerald green/crimson red zones (45-55% opacity), no text labels */}
         {settings.fvg &&
           smcData.fvgs?.map((fvg: any) => {
             const yTop = priceToCoordinate(fvg.top);
@@ -119,8 +119,8 @@ export default function SMCOverlay({
                 y={Math.min(yTop, yBottom)}
                 width={width}
                 height={Math.max(2, height)}
-                fill={isBull ? "rgba(22, 163, 74, 0.25)" : "rgba(220, 38, 38, 0.25)"}
-                stroke={isBull ? "rgba(22, 163, 74, 0.7)" : "rgba(220, 38, 38, 0.7)"}
+                fill={isBull ? "rgba(22, 163, 74, 0.48)" : "rgba(220, 38, 38, 0.48)"}
+                stroke={isBull ? "rgba(22, 163, 74, 0.85)" : "rgba(220, 38, 38, 0.85)"}
                 strokeWidth="1"
                 strokeDasharray={fvg.mitigated ? "3,3" : "none"}
               />

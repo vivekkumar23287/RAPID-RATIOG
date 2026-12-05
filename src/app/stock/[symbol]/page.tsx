@@ -664,7 +664,7 @@ export default function StockChartPage() {
         borderColor: "#E2E8F0",
         timeVisible: ["1m", "5m", "15m", "30m", "60m"].includes(timeframe.interval),
         secondsVisible: false,
-        rightOffset: 15,
+        rightOffset: 3,
         barSpacing: 10,
         minBarSpacing: 1,
         shiftVisibleRangeOnNewBar: true,
@@ -853,7 +853,7 @@ export default function StockChartPage() {
             },
             timeScale: {
               visible: false,
-              rightOffset: 15,
+              rightOffset: 3,
               barSpacing: 10,
               minBarSpacing: 1,
               shiftVisibleRangeOnNewBar: true,
@@ -1404,14 +1404,14 @@ export default function StockChartPage() {
           maxWidth: "100%",
           margin: "0 auto",
           width: "100%",
-          padding: "10px 20px",
+          padding: "8px 14px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           flexWrap: "nowrap",
-          gap: "16px",
+          gap: "12px",
           position: "relative",
-          zIndex: 10,
+          zIndex: 3000,
           borderBottom: "1px solid #E2E8F0",
           background: "#FFFFFF"
         }}
@@ -1495,12 +1495,12 @@ export default function StockChartPage() {
               <>
                 <div
                   onClick={() => setShowTimeframeMenu(false)}
-                  style={{ position: "fixed", inset: 0, zIndex: 999 }}
+                  style={{ position: "fixed", inset: 0, zIndex: 3099 }}
                 />
                 <div
                   style={{
                     position: "fixed",
-                    top: timeframeMenuPos ? `${timeframeMenuPos.top}px` : "56px",
+                    top: timeframeMenuPos ? `${timeframeMenuPos.top}px` : "52px",
                     left: timeframeMenuPos ? `${timeframeMenuPos.left}px` : "20px",
                     minWidth: "110px",
                     background: "#FFFFFF",
@@ -1508,7 +1508,7 @@ export default function StockChartPage() {
                     borderRadius: "10px",
                     padding: "6px",
                     boxShadow: "0 12px 28px rgba(15, 32, 68, 0.14)",
-                    zIndex: 1000,
+                    zIndex: 3100,
                     display: "flex",
                     flexDirection: "column",
                     gap: "2px"
@@ -1595,20 +1595,26 @@ export default function StockChartPage() {
               {(indicatorSettings.ema1.enabled || indicatorSettings.ema2.enabled || indicatorSettings.bb.enabled || indicatorSettings.rsi.enabled || smcSettings.enabled) && (
                 <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10B981", marginLeft: "2px" }} />
               )}
+              <span style={{ fontSize: "9px", opacity: 0.85, transform: showIndicatorMenu ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}>▼</span>
             </button>
 
             {showIndicatorMenu && (
-              <div style={{
-                position: "fixed",
-                top: indicatorMenuPos ? `${indicatorMenuPos.top}px` : "56px",
-                left: indicatorMenuPos ? `${indicatorMenuPos.left}px` : "120px",
-                width: "280px",
-                background: "rgba(255, 255, 255, 0.95)",
-                backdropFilter: "blur(24px)",
-                borderRadius: "14px",
-                boxShadow: "0 24px 80px rgba(15, 32, 68, 0.12)",
-                border: "1px solid #E2E8F0",
-                zIndex: 1000,
+              <>
+                <div
+                  onClick={() => setShowIndicatorMenu(false)}
+                  style={{ position: "fixed", inset: 0, zIndex: 3099 }}
+                />
+                <div style={{
+                  position: "fixed",
+                  top: indicatorMenuPos ? `${indicatorMenuPos.top}px` : "52px",
+                  left: indicatorMenuPos ? `${indicatorMenuPos.left}px` : "120px",
+                  width: "280px",
+                  background: "rgba(255, 255, 255, 0.98)",
+                  backdropFilter: "blur(24px)",
+                  borderRadius: "14px",
+                  boxShadow: "0 24px 80px rgba(15, 32, 68, 0.16)",
+                  border: "1px solid #E2E8F0",
+                  zIndex: 3100,
                 padding: "0",
                 display: "flex",
                 flexDirection: "column",
@@ -1871,6 +1877,7 @@ export default function StockChartPage() {
                   </div>
                 </div>
               </div>
+              </>
             )}
           </div>
 
@@ -2047,11 +2054,13 @@ export default function StockChartPage() {
           maxWidth: "100%",
           margin: "0 auto",
           width: "100%",
-          padding: "0 24px 24px",
+          padding: "4px 6px 4px",
           flex: 1,
           display: "flex",
-          gap: "16px",
-          minHeight: 0
+          gap: "8px",
+          minHeight: 0,
+          position: "relative",
+          zIndex: 1
         }}
       >
 
@@ -2061,9 +2070,9 @@ export default function StockChartPage() {
             flex: 1,
             minHeight: 0,
             background: "#FFFFFF",
-            borderRadius: "24px",
+            borderRadius: "10px",
             overflow: "hidden",
-            boxShadow: "0 4px 32px rgba(15,32,68,0.06)",
+            boxShadow: "0 2px 16px rgba(15,32,68,0.04)",
             border: "1px solid #E2E8F0",
             position: "relative",
             display: "flex",
@@ -2166,8 +2175,8 @@ export default function StockChartPage() {
             return (
               <div style={{
                 position: "absolute",
-                top: "16px",
-                left: "16px",
+                top: "10px",
+                left: "10px",
                 zIndex: 100,
                 pointerEvents: "none",
                 display: "flex",
