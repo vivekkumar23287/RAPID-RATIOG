@@ -9,60 +9,60 @@ import SMCOverlay, { SMCSettings } from "@/components/SMCOverlay";
 
 const DISPLAY_NAMES: Record<string, string> = {
   // --- Nifty 50 Official Constituents ---
-  ADANIENT:   "Adani Enterprises Ltd.",
+  ADANIENT: "Adani Enterprises Ltd.",
   ADANIPORTS: "Adani Ports and Special Economic Zone Ltd.",
   APOLLOHOSP: "Apollo Hospitals Enterprise Ltd.",
   ASIANPAINT: "Asian Paints Ltd.",
-  AXISBANK:   "Axis Bank Ltd.",
+  AXISBANK: "Axis Bank Ltd.",
   "BAJAJ-AUTO": "Bajaj Auto Ltd.",
   BAJFINANCE: "Bajaj Finance Ltd.",
   BAJAJFINSV: "Bajaj Finserv Ltd.",
-  BEL:        "Bharat Electronics Ltd.",
+  BEL: "Bharat Electronics Ltd.",
   BHARTIARTL: "Bharti Airtel Ltd.",
-  BPCL:       "Bharat Petroleum Corporation Ltd.",
-  BRITANNIA:  "Britannia Industries Ltd.",
-  CIPLA:      "Cipla Ltd.",
-  COALINDIA:  "Coal India Ltd.",
-  DRREDDY:    "Dr. Reddy's Laboratories Ltd.",
-  EICHERMOT:  "Eicher Motors Ltd.",
-  GRASIM:     "Grasim Industries Ltd.",
-  HCLTECH:    "HCL Technologies Ltd.",
-  HDFCBANK:   "HDFC Bank Ltd.",
-  HDFCLIFE:   "HDFC Life Insurance Company Ltd.",
+  BPCL: "Bharat Petroleum Corporation Ltd.",
+  BRITANNIA: "Britannia Industries Ltd.",
+  CIPLA: "Cipla Ltd.",
+  COALINDIA: "Coal India Ltd.",
+  DRREDDY: "Dr. Reddy's Laboratories Ltd.",
+  EICHERMOT: "Eicher Motors Ltd.",
+  GRASIM: "Grasim Industries Ltd.",
+  HCLTECH: "HCL Technologies Ltd.",
+  HDFCBANK: "HDFC Bank Ltd.",
+  HDFCLIFE: "HDFC Life Insurance Company Ltd.",
   HEROMOTOCO: "Hero MotoCorp Ltd.",
-  HINDALCO:   "Hindalco Industries Ltd.",
+  HINDALCO: "Hindalco Industries Ltd.",
   HINDUNILVR: "Hindustan Unilever Ltd.",
-  ICICIBANK:  "ICICI Bank Ltd.",
+  ICICIBANK: "ICICI Bank Ltd.",
   INDUSINDBK: "IndusInd Bank Ltd.",
-  INFY:       "Infosys Ltd.",
-  ITC:        "ITC Ltd.",
-  JSWSTEEL:   "JSW Steel Ltd.",
-  KOTAKBANK:  "Kotak Mahindra Bank Ltd.",
-  LT:         "Larsen & Toubro Ltd.",
-  "M&M":      "Mahindra & Mahindra Ltd.",
-  MARUTI:     "Maruti Suzuki India Ltd.",
-  NESTLEIND:  "Nestle India Ltd.",
-  NTPC:       "NTPC Ltd.",
-  ONGC:       "Oil & Natural Gas Corporation Ltd.",
-  POWERGRID:  "Power Grid Corporation of India Ltd.",
-  RELIANCE:   "Reliance Industries Ltd.",
-  SBILIFE:    "SBI Life Insurance Company Ltd.",
-  SBIN:       "State Bank of India",
+  INFY: "Infosys Ltd.",
+  ITC: "ITC Ltd.",
+  JSWSTEEL: "JSW Steel Ltd.",
+  KOTAKBANK: "Kotak Mahindra Bank Ltd.",
+  LT: "Larsen & Toubro Ltd.",
+  "M&M": "Mahindra & Mahindra Ltd.",
+  MARUTI: "Maruti Suzuki India Ltd.",
+  NESTLEIND: "Nestle India Ltd.",
+  NTPC: "NTPC Ltd.",
+  ONGC: "Oil & Natural Gas Corporation Ltd.",
+  POWERGRID: "Power Grid Corporation of India Ltd.",
+  RELIANCE: "Reliance Industries Ltd.",
+  SBILIFE: "SBI Life Insurance Company Ltd.",
+  SBIN: "State Bank of India",
   SHRIRAMFIN: "Shriram Finance Ltd.",
-  SUNPHARMA:  "Sun Pharmaceutical Industries Ltd.",
+  SUNPHARMA: "Sun Pharmaceutical Industries Ltd.",
   TATAMOTORS: "Tata Motors Ltd.",
-  TCS:        "Tata Consultancy Services Ltd.",
+  TCS: "Tata Consultancy Services Ltd.",
   TATACONSUM: "Tata Consumer Products Ltd.",
-  TATASTEEL:  "Tata Steel Ltd.",
-  TECHM:      "Tech Mahindra Ltd.",
-  TITAN:      "Titan Company Ltd.",
-  TRENT:      "Trent Ltd.",
+  TATASTEEL: "Tata Steel Ltd.",
+  TECHM: "Tech Mahindra Ltd.",
+  TITAN: "Titan Company Ltd.",
+  TRENT: "Trent Ltd.",
   ULTRACEMCO: "UltraTech Cement Ltd.",
-  WIPRO:      "Wipro Ltd.",
+  WIPRO: "Wipro Ltd.",
   // --- Extras ---
-  NIFTY50:    "Nifty 50 Index",
-  INDIAVIX:   "India VIX",
-  BTC:        "Bitcoin",
+  NIFTY50: "Nifty 50 Index",
+  INDIAVIX: "India VIX",
+  BTC: "Bitcoin",
 };
 
 type StockData = {
@@ -100,7 +100,7 @@ export default function StockChartPage() {
       if (tfParam === "5m") return { interval: "5m", range: "1d", label: "5m" };
       if (tfParam === "30m") return { interval: "30m", range: "5d", label: "30m" };
     }
-    return { interval: "1d", range: "1y", label: "1D" };
+    return { interval: "15m", range: "30d", label: "15m" };
   });
 
   const isCrypto = rawSymbol.toUpperCase() === "BTC" || rawSymbol.toUpperCase() === "BTC-USD" || stockData?.currency === "USD";
@@ -110,7 +110,7 @@ export default function StockChartPage() {
   const chartRef = useRef<any>(null);
   const candleSeriesRef = useRef<any>(null);
   const liveCandleRef = useRef<any>(null);
-  const [selectedDate, setSelectedDate] = useState<string>("");
+  const [selectedDate] = useState<string>("");
   const [retryCount, setRetryCount] = useState(0);
 
   const handleRetry = () => {
@@ -212,6 +212,11 @@ export default function StockChartPage() {
     bb: { enabled: false, period: 20, stdDev: 2, color: "rgba(33, 150, 243, 0.2)" },
   });
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
+  const [indicatorMenuPos, setIndicatorMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const indicatorBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [showTimeframeMenu, setShowTimeframeMenu] = useState(false);
+  const [timeframeMenuPos, setTimeframeMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const timeframeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [rsiTab, setRsiTab] = useState<'inputs' | 'style'>('inputs');
 
   const draggingRef = useRef<{ id: string, startX: number, startY: number, initialOffsetX: number, initialOffsetY: number, offsetX: number, offsetY: number } | null>(null);
@@ -469,7 +474,7 @@ export default function StockChartPage() {
     }
     return () => {
       if (timeScale) {
-        try { timeScale.unsubscribeVisibleLogicalRangeChange(updatePositions); } catch (_) {}
+        try { timeScale.unsubscribeVisibleLogicalRangeChange(updatePositions); } catch (_) { }
       }
       window.removeEventListener("resize", updatePositions);
     };
@@ -1010,10 +1015,10 @@ export default function StockChartPage() {
     if (!chartRef.current || !rsiChartRef.current || !candleSeriesRef.current || !rsiSeriesRef.current) return;
 
     // Capture references that are valid RIGHT NOW.
-    const mainChart  = chartRef.current;
-    const rsiChart   = rsiChartRef.current;
+    const mainChart = chartRef.current;
+    const rsiChart = rsiChartRef.current;
     const mainSeries = candleSeriesRef.current;
-    const rsiSeries  = rsiSeriesRef.current;
+    const rsiSeries = rsiSeriesRef.current;
 
     // ── 1. Scroll / Zoom sync ──────────────────────────
     const syncRsiRange = () => {
@@ -1107,7 +1112,7 @@ export default function StockChartPage() {
 
     const cacheKey = `stock_data_${rawSymbol.toUpperCase()}_${timeframe.range}_${timeframe.interval}_${selectedDate || ""}`;
     const cached = getFromCache<any>(cacheKey, 60000);
-    
+
     // Immediate display if cached data exists
     if (cached) {
       setStockData(cached);
@@ -1399,11 +1404,11 @@ export default function StockChartPage() {
           maxWidth: "100%",
           margin: "0 auto",
           width: "100%",
-          padding: "12px 24px 12px",
+          padding: "10px 20px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          flexWrap: "wrap",
+          flexWrap: "nowrap",
           gap: "16px",
           position: "relative",
           zIndex: 10,
@@ -1412,7 +1417,7 @@ export default function StockChartPage() {
         }}
       >
         {/* Company Name & Symbol */}
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexShrink: 0 }}>
           <h1
             style={{
               fontFamily: "Satoshi, sans-serif",
@@ -1438,115 +1443,150 @@ export default function StockChartPage() {
         </div>
 
 
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", flex: 1, justifyContent: "flex-start" }}>
-
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#64748B', fontFamily: 'Satoshi, sans-serif' }}>Date:</span>
-            <input
-              type="date"
-              value={selectedDate}
-              max={new Date().toISOString().split("T")[0]}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              style={{
-                padding: '6px 10px',
-                borderRadius: '8px',
-                border: '1.5px solid #E2E8F0',
-                background: '#F8FAFC',
-                fontFamily: 'Satoshi, sans-serif',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#0F2044',
-                outline: 'none',
-                transition: 'all 0.2s',
-              }}
-              onFocus={(e) => e.currentTarget.style.borderColor = "#0F2044"}
-              onBlur={(e) => e.currentTarget.style.borderColor = "#E2E8F0"}
-            />
-            {selectedDate && (
-              <button
-                onClick={() => setSelectedDate("")}
-                style={{
-                  background: '#E01F2E',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-                  boxShadow: "0 2px 8px rgba(224, 31, 46, 0.25)"
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-1px)"}
-                onMouseLeave={(e) => e.currentTarget.style.transform = "none"}
-              >
-                Live
-              </button>
-            )}
-          </div>
-
-          <div style={{ width: "1px", height: "20px", background: "#E2E8F0" }} />
-
-
-          <div style={{ display: "flex", gap: "4px" }}>
-            {timeframes.map((tf) => {
-              const isActive = timeframe.interval === tf.interval;
-              return (
-                <button
-                  key={tf.interval}
-                  onClick={() => handleTimeframeChange(tf)}
-                  style={{
-                    fontFamily: "Satoshi, sans-serif",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    padding: "6px 12px",
-                    borderRadius: "8px",
-                    border: "none",
-                    cursor: "pointer",
-                    transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
-                    background: isActive ? "#0F2044" : "#F1F5F9",
-                    color: isActive ? "#FFFFFF" : "#475569",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = "#E2E8F0";
-                      e.currentTarget.style.color = "#0F2044";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = "#F1F5F9";
-                      e.currentTarget.style.color = "#475569";
-                    }
-                  }}
-                >
-                  {tf.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div style={{ width: "1px", height: "20px", background: "#E2E8F0" }} />
-
-
-          <div style={{ position: "relative" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            flexWrap: "nowrap",
+            flex: 1,
+            justifyContent: "flex-start",
+            overflowX: "auto",
+            minWidth: 0,
+            scrollbarWidth: "none"
+          }}
+        >
+          {/* 1. Timeframe Dropdown */}
+          <div style={{ position: "relative", flexShrink: 0 }}>
             <button
-              onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
+              ref={timeframeBtnRef}
+              onClick={() => {
+                if (!showTimeframeMenu && timeframeBtnRef.current) {
+                  const rect = timeframeBtnRef.current.getBoundingClientRect();
+                  setTimeframeMenuPos({ top: rect.bottom + 6, left: rect.left });
+                }
+                setShowTimeframeMenu(prev => !prev);
+                setShowIndicatorMenu(false);
+              }}
               style={{
+                height: "32px",
+                padding: "0 12px",
+                borderRadius: "8px",
+                border: "none",
+                background: "#0F2044",
+                color: "#FFFFFF",
                 fontFamily: "Satoshi, sans-serif",
                 fontSize: "12px",
                 fontWeight: 700,
-                padding: "6px 12px",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                whiteSpace: "nowrap",
+                boxShadow: "0 2px 8px rgba(15, 32, 68, 0.14)",
+                transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)"
+              }}
+            >
+              <span>{timeframe.label}</span>
+              <span style={{ fontSize: "9px", opacity: 0.85, transform: showTimeframeMenu ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}>▼</span>
+            </button>
+
+            {showTimeframeMenu && (
+              <>
+                <div
+                  onClick={() => setShowTimeframeMenu(false)}
+                  style={{ position: "fixed", inset: 0, zIndex: 999 }}
+                />
+                <div
+                  style={{
+                    position: "fixed",
+                    top: timeframeMenuPos ? `${timeframeMenuPos.top}px` : "56px",
+                    left: timeframeMenuPos ? `${timeframeMenuPos.left}px` : "20px",
+                    minWidth: "110px",
+                    background: "#FFFFFF",
+                    border: "1.5px solid #E2E8F0",
+                    borderRadius: "10px",
+                    padding: "6px",
+                    boxShadow: "0 12px 28px rgba(15, 32, 68, 0.14)",
+                    zIndex: 1000,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "2px"
+                  }}
+                >
+                  {timeframes.map((tf) => {
+                    const isActive = timeframe.interval === tf.interval;
+                    return (
+                      <button
+                        key={tf.interval}
+                        onClick={() => {
+                          handleTimeframeChange(tf);
+                          setShowTimeframeMenu(false);
+                        }}
+                        style={{
+                          width: "100%",
+                          padding: "7px 10px",
+                          borderRadius: "6px",
+                          border: "none",
+                          background: isActive ? "#0F2044" : "transparent",
+                          color: isActive ? "#FFFFFF" : "#0F2044",
+                          fontFamily: "Satoshi, sans-serif",
+                          fontSize: "12px",
+                          fontWeight: isActive ? 700 : 600,
+                          textAlign: "left",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          transition: "background 0.15s"
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isActive) e.currentTarget.style.background = "#F1F5F9";
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isActive) e.currentTarget.style.background = "transparent";
+                        }}
+                      >
+                        <span>{tf.label}</span>
+                        {isActive && <span style={{ fontSize: "11px" }}>✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div style={{ width: "1px", height: "20px", background: "#E2E8F0", flexShrink: 0 }} />
+
+          {/* 2. Indicators */}
+          <div style={{ position: "relative", flexShrink: 0 }}>
+            <button
+              ref={indicatorBtnRef}
+              onClick={() => {
+                if (!showIndicatorMenu && indicatorBtnRef.current) {
+                  const rect = indicatorBtnRef.current.getBoundingClientRect();
+                  setIndicatorMenuPos({ top: rect.bottom + 6, left: rect.left });
+                }
+                setShowIndicatorMenu(!showIndicatorMenu);
+                setShowTimeframeMenu(false);
+              }}
+              style={{
+                height: "32px",
+                fontFamily: "Satoshi, sans-serif",
+                fontSize: "12px",
+                fontWeight: 700,
+                padding: "0 12px",
                 borderRadius: "8px",
                 border: "none",
                 cursor: "pointer",
                 transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                 background: showIndicatorMenu ? "#E01F2E" : "#0F2044",
                 color: "#FFFFFF",
-                display: "flex",
+                display: "inline-flex",
                 alignItems: "center",
                 gap: "6px",
+                whiteSpace: "nowrap",
                 boxShadow: showIndicatorMenu ? "0 4px 12px rgba(224, 31, 46, 0.2)" : "0 4px 12px rgba(15, 32, 68, 0.1)"
               }}
             >
@@ -1559,9 +1599,9 @@ export default function StockChartPage() {
 
             {showIndicatorMenu && (
               <div style={{
-                position: "absolute",
-                top: "40px",
-                left: "0",
+                position: "fixed",
+                top: indicatorMenuPos ? `${indicatorMenuPos.top}px` : "56px",
+                left: indicatorMenuPos ? `${indicatorMenuPos.left}px` : "120px",
                 width: "280px",
                 background: "rgba(255, 255, 255, 0.95)",
                 backdropFilter: "blur(24px)",
@@ -1834,15 +1874,16 @@ export default function StockChartPage() {
             )}
           </div>
 
-          <div style={{ width: "1px", height: "20px", background: "#E2E8F0" }} />
+          <div style={{ width: "1px", height: "20px", background: "#E2E8F0", flexShrink: 0 }} />
 
 
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
             <select
               value={activeLayoutId}
               onChange={(e) => setActiveLayoutId(e.target.value)}
               style={{
-                padding: "6px 10px",
+                height: "32px",
+                padding: "0 10px",
                 borderRadius: "8px",
                 border: "1.5px solid #E2E8F0",
                 background: "#F8FAFC",
@@ -1851,7 +1892,8 @@ export default function StockChartPage() {
                 fontWeight: 700,
                 color: "#0F2044",
                 cursor: "pointer",
-                outline: "none"
+                outline: "none",
+                flexShrink: 0
               }}
             >
               {layouts.map(l => (
@@ -1864,14 +1906,20 @@ export default function StockChartPage() {
                 setShowNewLayoutModal(true);
               }}
               style={{
+                height: "32px",
                 background: "#0F2044",
                 border: "none",
                 borderRadius: "8px",
-                padding: "6px 12px",
+                padding: "0 12px",
+                fontFamily: "Satoshi, sans-serif",
                 fontSize: "12px",
                 fontWeight: 700,
                 color: "white",
                 cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
                 transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
                 boxShadow: "0 2px 8px rgba(15, 32, 68, 0.15)"
               }}
@@ -1885,14 +1933,20 @@ export default function StockChartPage() {
                 onClick={() => setShowDeleteLayoutConfirmModal(true)}
                 title="Delete Layout"
                 style={{
+                  height: "32px",
                   background: "rgba(239,68,68,0.1)",
                   border: "none",
                   borderRadius: "8px",
-                  padding: "6px 12px",
+                  padding: "0 12px",
+                  fontFamily: "Satoshi, sans-serif",
                   fontSize: "12px",
                   fontWeight: 700,
                   color: "#EF4444",
                   cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
                   transition: "all 0.2s"
                 }}
                 onMouseEnter={(e) => e.currentTarget.style.background = "rgba(239,68,68,0.2)"}
@@ -1902,27 +1956,30 @@ export default function StockChartPage() {
               </button>
             )}
 
-            <div style={{ width: "1px", height: "20px", background: "#E2E8F0", margin: "0 4px" }} />
+            <div style={{ width: "1px", height: "20px", background: "#E2E8F0", flexShrink: 0 }} />
 
             {/* Drawing Tools */}
-            <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
               <button
                 onClick={() => setDrawingMode(drawingMode === 'line' ? null : 'line')}
                 title="Horizontal Line"
                 style={{
+                  height: "32px",
                   fontFamily: "Satoshi, sans-serif",
                   fontSize: "12px",
                   fontWeight: 700,
-                  padding: "6px 12px",
+                  padding: "0 12px",
                   borderRadius: "8px",
                   border: "none",
                   cursor: "pointer",
                   transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                   background: drawingMode === 'line' ? "#E01F2E" : "#F1F5F9",
                   color: drawingMode === 'line' ? "#FFFFFF" : "#475569",
-                  display: "flex",
+                  display: "inline-flex",
                   alignItems: "center",
-                  gap: "4px"
+                  gap: "4px",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0
                 }}
               >
                 <span style={{ fontSize: "14px", fontWeight: "bold" }}>—</span> Line
@@ -1932,19 +1989,22 @@ export default function StockChartPage() {
                 onClick={() => setDrawingMode(drawingMode === 'text' ? null : 'text')}
                 title="Note Text"
                 style={{
+                  height: "32px",
                   fontFamily: "Satoshi, sans-serif",
                   fontSize: "12px",
                   fontWeight: 700,
-                  padding: "6px 12px",
+                  padding: "0 12px",
                   borderRadius: "8px",
                   border: "none",
                   cursor: "pointer",
                   transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                   background: drawingMode === 'text' ? "#E01F2E" : "#F1F5F9",
                   color: drawingMode === 'text' ? "#FFFFFF" : "#475569",
-                  display: "flex",
+                  display: "inline-flex",
                   alignItems: "center",
-                  gap: "4px"
+                  gap: "4px",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0
                 }}
               >
                 <span style={{ fontSize: "13px", fontWeight: 800 }}>T</span> Text
@@ -1954,19 +2014,22 @@ export default function StockChartPage() {
                 onClick={() => setShowClearConfirmModal(true)}
                 title="Clear Drawings"
                 style={{
+                  height: "32px",
                   fontFamily: "Satoshi, sans-serif",
                   fontSize: "12px",
                   fontWeight: 700,
-                  padding: "6px 12px",
+                  padding: "0 12px",
                   borderRadius: "8px",
                   border: "none",
                   cursor: "pointer",
                   transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                   background: "rgba(239, 68, 68, 0.1)",
                   color: "#EF4444",
-                  display: "flex",
+                  display: "inline-flex",
                   alignItems: "center",
-                  gap: "4px"
+                  gap: "4px",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0
                 }}
                 onMouseEnter={(e) => e.currentTarget.style.background = "rgba(239, 68, 68, 0.2)"}
                 onMouseLeave={(e) => e.currentTarget.style.background = "rgba(239, 68, 68, 0.1)"}
@@ -3007,7 +3070,8 @@ export default function StockChartPage() {
         </div>
       )}
 
-      <style dangerouslySetInnerHTML={{ __html: `
+      <style dangerouslySetInnerHTML={{
+        __html: `
         @keyframes fadeIn {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
