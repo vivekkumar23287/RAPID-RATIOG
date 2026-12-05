@@ -72,35 +72,7 @@ export default function SMCOverlay({
         zIndex: 20,
       }}
     >
-        {/* 1. Fair Value Gaps (FVG) — clean zones only, no text labels */}
-        {settings.fvg &&
-          smcData.fvgs?.map((fvg: any) => {
-            const yTop = priceToCoordinate(fvg.top);
-            const yBottom = priceToCoordinate(fvg.bottom);
-            const xStart = timeToCoordinate(fvg.startTime);
-            const xEnd = fvg.mitigated && fvg.mitigatedTime ? timeToCoordinate(fvg.mitigatedTime) : chartWidth - 70;
-
-            if (yTop == null || yBottom == null || xStart == null) return null;
-            const width = Math.max(24, (xEnd || chartWidth - 70) - xStart);
-            const height = Math.abs(yBottom - yTop);
-            const isBull = fvg.type === "BULLISH";
-
-            return (
-              <rect
-                key={fvg.id}
-                x={xStart}
-                y={Math.min(yTop, yBottom)}
-                width={width}
-                height={Math.max(2, height)}
-                fill={isBull ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.12)"}
-                stroke={isBull ? "rgba(16, 185, 129, 0.35)" : "rgba(239, 68, 68, 0.35)"}
-                strokeWidth="1"
-                strokeDasharray={fvg.mitigated ? "3,3" : "none"}
-              />
-            );
-          })}
-
-        {/* 2. Order Blocks (OB) — clean green/red zones only, no text labels */}
+        {/* 1. Order Blocks (OB) — light green/red soft transparent zones, no text labels */}
         {settings.orderBlocks &&
           smcData.orderBlocks?.map((ob: any) => {
             const yTop = priceToCoordinate(ob.top);
@@ -120,9 +92,37 @@ export default function SMCOverlay({
                 y={Math.min(yTop, yBottom)}
                 width={width}
                 height={Math.max(2, height)}
-                fill={isBull ? "rgba(16, 185, 129, 0.10)" : "rgba(239, 68, 68, 0.10)"}
-                stroke={isBull ? "rgba(16, 185, 129, 0.45)" : "rgba(239, 68, 68, 0.45)"}
+                fill={isBull ? "rgba(183, 228, 199, 0.35)" : "rgba(255, 179, 179, 0.35)"}
+                stroke={isBull ? "rgba(183, 228, 199, 0.75)" : "rgba(255, 179, 179, 0.75)"}
                 strokeWidth="1"
+              />
+            );
+          })}
+
+        {/* 2. Fair Value Gaps (FVG) — darker saturated green/red zones, no text labels */}
+        {settings.fvg &&
+          smcData.fvgs?.map((fvg: any) => {
+            const yTop = priceToCoordinate(fvg.top);
+            const yBottom = priceToCoordinate(fvg.bottom);
+            const xStart = timeToCoordinate(fvg.startTime);
+            const xEnd = fvg.mitigated && fvg.mitigatedTime ? timeToCoordinate(fvg.mitigatedTime) : chartWidth - 70;
+
+            if (yTop == null || yBottom == null || xStart == null) return null;
+            const width = Math.max(24, (xEnd || chartWidth - 70) - xStart);
+            const height = Math.abs(yBottom - yTop);
+            const isBull = fvg.type === "BULLISH";
+
+            return (
+              <rect
+                key={fvg.id}
+                x={xStart}
+                y={Math.min(yTop, yBottom)}
+                width={width}
+                height={Math.max(2, height)}
+                fill={isBull ? "rgba(22, 163, 74, 0.25)" : "rgba(220, 38, 38, 0.25)"}
+                stroke={isBull ? "rgba(22, 163, 74, 0.7)" : "rgba(220, 38, 38, 0.7)"}
+                strokeWidth="1"
+                strokeDasharray={fvg.mitigated ? "3,3" : "none"}
               />
             );
           })}
