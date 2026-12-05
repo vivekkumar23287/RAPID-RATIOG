@@ -72,82 +72,62 @@ export default function SMCOverlay({
         zIndex: 20,
       }}
     >
-        {/* 1. Fair Value Gaps (FVG) */}
+        {/* 1. Fair Value Gaps (FVG) — clean zones only, no text labels */}
         {settings.fvg &&
           smcData.fvgs?.map((fvg: any) => {
             const yTop = priceToCoordinate(fvg.top);
             const yBottom = priceToCoordinate(fvg.bottom);
             const xStart = timeToCoordinate(fvg.startTime);
-            const xEnd = fvg.mitigated && fvg.mitigatedTime ? timeToCoordinate(fvg.mitigatedTime) : chartWidth - 60;
+            const xEnd = fvg.mitigated && fvg.mitigatedTime ? timeToCoordinate(fvg.mitigatedTime) : chartWidth - 70;
 
             if (yTop == null || yBottom == null || xStart == null) return null;
-            const width = Math.max(30, (xEnd || chartWidth - 60) - xStart);
+            const width = Math.max(24, (xEnd || chartWidth - 70) - xStart);
             const height = Math.abs(yBottom - yTop);
             const isBull = fvg.type === "BULLISH";
 
             return (
-              <g key={fvg.id}>
-                <rect
-                  x={xStart}
-                  y={Math.min(yTop, yBottom)}
-                  width={width}
-                  height={Math.max(2, height)}
-                  fill={isBull ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)"}
-                  stroke={isBull ? "rgba(16, 185, 129, 0.4)" : "rgba(239, 68, 68, 0.4)"}
-                  strokeWidth="1"
-                  strokeDasharray={fvg.mitigated ? "3,3" : "none"}
-                />
-                <text
-                  x={xStart + 6}
-                  y={Math.min(yTop, yBottom) + 12}
-                  fontSize="10"
-                  fontWeight="bold"
-                  fill={isBull ? "#059669" : "#DC2626"}
-                >
-                  {isBull ? "+FVG" : "-FVG"}
-                </text>
-              </g>
+              <rect
+                key={fvg.id}
+                x={xStart}
+                y={Math.min(yTop, yBottom)}
+                width={width}
+                height={Math.max(2, height)}
+                fill={isBull ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.12)"}
+                stroke={isBull ? "rgba(16, 185, 129, 0.35)" : "rgba(239, 68, 68, 0.35)"}
+                strokeWidth="1"
+                strokeDasharray={fvg.mitigated ? "3,3" : "none"}
+              />
             );
           })}
 
-        {/* 2. Order Blocks (OB) */}
+        {/* 2. Order Blocks (OB) — clean green/red zones only, no text labels */}
         {settings.orderBlocks &&
           smcData.orderBlocks?.map((ob: any) => {
             const yTop = priceToCoordinate(ob.top);
             const yBottom = priceToCoordinate(ob.bottom);
             const xStart = timeToCoordinate(ob.startTime);
-            const xEnd = ob.mitigated && ob.mitigatedTime ? timeToCoordinate(ob.mitigatedTime) : chartWidth - 60;
+            const xEnd = ob.mitigated && ob.mitigatedTime ? timeToCoordinate(ob.mitigatedTime) : chartWidth - 70;
 
             if (yTop == null || yBottom == null || xStart == null) return null;
-            const width = Math.max(30, (xEnd || chartWidth - 60) - xStart);
+            const width = Math.max(24, (xEnd || chartWidth - 70) - xStart);
             const height = Math.abs(yBottom - yTop);
             const isBull = ob.type === "BULLISH";
 
             return (
-              <g key={ob.id}>
-                <rect
-                  x={xStart}
-                  y={Math.min(yTop, yBottom)}
-                  width={width}
-                  height={Math.max(2, height)}
-                  fill={isBull ? "rgba(59, 130, 246, 0.18)" : "rgba(234, 88, 12, 0.18)"}
-                  stroke={isBull ? "#2563EB" : "#EA580C"}
-                  strokeWidth="1"
-                />
-                <text
-                  x={xStart + 6}
-                  y={Math.min(yTop, yBottom) + 12}
-                  fontSize="10"
-                  fontWeight="bold"
-                  fill={isBull ? "#1D4ED8" : "#C2410C"}
-                >
-                  {isBull ? "+OB" : "-OB"}
-                </text>
-              </g>
+              <rect
+                key={ob.id}
+                x={xStart}
+                y={Math.min(yTop, yBottom)}
+                width={width}
+                height={Math.max(2, height)}
+                fill={isBull ? "rgba(16, 185, 129, 0.10)" : "rgba(239, 68, 68, 0.10)"}
+                stroke={isBull ? "rgba(16, 185, 129, 0.45)" : "rgba(239, 68, 68, 0.45)"}
+                strokeWidth="1"
+              />
             );
           })}
 
-        {/* 3. Market Structure Breakouts (BOS / CHoCH) */}
+        {/* 3. Market Structure Breakouts (BOS / CHoCH) — structure lines + tiny subtle labels without background boxes */}
         {smcData.structureSignals?.map((sig: any, idx: number) => {
           if (sig.type === "BOS" && !settings.bos) return null;
           if (sig.type === "CHoCH" && !settings.choch) return null;
@@ -161,32 +141,25 @@ export default function SMCOverlay({
 
           return (
             <g key={`struct-${idx}`}>
-              {/* Horizontal breakout dashed reference line */}
               <line
-                x1={Math.max(0, x - 80)}
+                x1={Math.max(0, x - 75)}
                 y1={y}
-                x2={x + 20}
+                x2={x + 16}
                 y2={y}
                 stroke={color}
-                strokeWidth="1.5"
-                strokeDasharray="4,3"
-              />
-              {/* Structure badge label */}
-              <rect
-                x={x - 24}
-                y={isBull ? y - 18 : y + 4}
-                width="48"
-                height="16"
-                rx="4"
-                fill={color}
+                strokeOpacity="0.8"
+                strokeWidth="1"
+                strokeDasharray="3,3"
               />
               <text
-                x={x}
-                y={isBull ? y - 6 : y + 16}
+                x={x - 6}
+                y={isBull ? y - 4 : y + 10}
                 textAnchor="middle"
-                fontSize="10"
-                fontWeight="bold"
-                fill="#FFFFFF"
+                fontSize="8.5"
+                fontWeight="600"
+                letterSpacing="0.3"
+                fill={color}
+                fillOpacity="0.9"
               >
                 {sig.type}
               </text>
@@ -194,7 +167,7 @@ export default function SMCOverlay({
           );
         })}
 
-        {/* 4. Liquidity Pools (EQH / EQL) */}
+        {/* 4. Liquidity Pools (EQH / EQL) — clean horizontal lines only, no text labels */}
         {settings.liquidity &&
           smcData.liquidity?.map((liq: any) => {
             const y = priceToCoordinate(liq.level);
@@ -202,32 +175,20 @@ export default function SMCOverlay({
             const x2 = timeToCoordinate(liq.time2);
 
             if (y == null || x1 == null || x2 == null) return null;
-            const xRight = liq.swept && liq.sweptTime ? timeToCoordinate(liq.sweptTime) : chartWidth - 80;
+            const xRight = liq.swept && liq.sweptTime ? timeToCoordinate(liq.sweptTime) : chartWidth - 75;
 
             return (
-              <g key={liq.id}>
-                <line
-                  x1={x1}
-                  y1={y}
-                  x2={xRight || chartWidth - 80}
-                  y2={y}
-                  stroke="#8B5CF6"
-                  strokeWidth="1.5"
-                  strokeDasharray="3,3"
-                />
-                <circle cx={x1} cy={y} r="3" fill="#8B5CF6" />
-                <circle cx={x2} cy={y} r="3" fill="#8B5CF6" />
-                <text
-                  x={(x1 + x2) / 2}
-                  y={liq.type === "EQH" ? y - 6 : y + 14}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="bold"
-                  fill="#7C3AED"
-                >
-                  {liq.type === "EQH" ? "x x (EQH)" : "x x (EQL)"}
-                </text>
-              </g>
+              <line
+                key={liq.id}
+                x1={x1}
+                y1={y}
+                x2={xRight || chartWidth - 75}
+                y2={y}
+                stroke="#8B5CF6"
+                strokeOpacity="0.7"
+                strokeWidth="1"
+                strokeDasharray="3,3"
+              />
             );
           })}
 
