@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
-import { ArrowClockwise } from "@phosphor-icons/react";
+import { ArrowClockwise, DownloadSimple } from "@phosphor-icons/react";
 import { prioritizeCommonStocks } from "@/lib/trick2-common";
 
 interface CompanyItem {
@@ -36,6 +36,85 @@ export default function NewTrickPage() {
   const [trick1Status, setTrick1Status] = useState<string>("PENDING");
   const [nextExpectedScanIST, setNextExpectedScanIST] = useState<string>("");
   const [missedScanWarning, setMissedScanWarning] = useState<string | null>(null);
+
+  // Historical Export state
+  const [historyFromDate, setHistoryFromDate] = useState<string>("");
+  const [historyToDate, setHistoryToDate] = useState<string>("");
+  const [historyEarliestDate, setHistoryEarliestDate] = useState<string | null>(null);
+  const [historyLatestDate, setHistoryLatestDate] = useState<string | null>(null);
+  const [downloadingExcel, setDownloadingExcel] = useState<boolean>(false);
+  const [historyExportMsg, setHistoryExportMsg] = useState<string>("");
+  const [historyExportIsError, setHistoryExportIsError] = useState<boolean>(false);
+
+  const formatDDMMYYYY = (iso: string | null) => {
+    if (!iso) return "";
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : iso;
+  };
+
+  const fetchHistoryBounds = useCallback(async () => {
+    try {
+      const res = await fetch("/api/history/scanners", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success) {
+        setHistoryEarliestDate(data.earliestDate || null);
+        setHistoryLatestDate(data.latestDate || null);
+        if (data.earliestDate && !historyFromDate) setHistoryFromDate(data.earliestDate);
+        if (data.latestDate && !historyToDate) setHistoryToDate(data.latestDate);
+      }
+    } catch {}
+  }, [historyFromDate, historyToDate]);
+
+  useEffect(() => {
+    fetchHistoryBounds();
+  }, [fetchHistoryBounds]);
+
+  const handleDownloadHistoryExcel = async () => {
+    if (!historyFromDate || !historyToDate) {
+      setHistoryExportIsError(true);
+      setHistoryExportMsg("Please select both From Date and To Date.");
+      return;
+    }
+    if (historyFromDate > historyToDate) {
+      setHistoryExportIsError(true);
+      setHistoryExportMsg("From Date cannot be later than To Date.");
+      return;
+    }
+    setDownloadingExcel(true);
+    setHistoryExportMsg("");
+    setHistoryExportIsError(false);
+    try {
+      const url = `/api/history/scanners/export?from=${encodeURIComponent(historyFromDate)}&to=${encodeURIComponent(historyToDate)}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) {
+        let errText = "No saved scanner records found for the selected date range.";
+        try {
+          const errJson = await res.json();
+          if (errJson?.error) errText = errJson.error;
+        } catch {}
+        setHistoryExportIsError(true);
+        setHistoryExportMsg(errText);
+        return;
+      }
+      const blob = await res.blob();
+      const downloadUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.download = `Scanner_History_${formatDDMMYYYY(historyFromDate)}_to_${formatDDMMYYYY(historyToDate)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(downloadUrl);
+      setHistoryExportIsError(false);
+      setHistoryExportMsg(`Downloaded Excel for ${formatDDMMYYYY(historyFromDate)} to ${formatDDMMYYYY(historyToDate)}.`);
+    } catch {
+      setHistoryExportIsError(true);
+      setHistoryExportMsg("Failed to download scanner history Excel file.");
+    } finally {
+      setDownloadingExcel(false);
+    }
+  };
 
   const dedupeItems = (items: CompanyItem[]): CompanyItem[] => {
     const seen = new Set<string>();
@@ -638,6 +717,155 @@ export default function NewTrickPage() {
               { ...scannerMeta.h1Down, scannerType: "bearish" }
             )}
           </div>
+        </div>
+
+        {/* Download Scanner History Section */}
+        <div
+          style={{
+            marginTop: "28px",
+            background: "#FFFFFF",
+            border: "1px solid #E2E8F0",
+            borderRadius: "16px",
+            padding: "20px 24px",
+            boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "16px",
+            }}
+          >
+            <div>
+              <h2
+                style={{
+                  fontFamily: "Satoshi, sans-serif",
+                  fontWeight: 900,
+                  fontSize: "18px",
+                  color: "#0F2044",
+                  margin: 0,
+                  letterSpacing: "-0.3px",
+                }}
+              >
+                Download Scanner History
+              </h2>
+              <p
+                style={{
+                  fontFamily: "Satoshi, sans-serif",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                  color: "#64748B",
+                  margin: "4px 0 0",
+                }}
+              >
+                {historyEarliestDate && historyLatestDate
+                  ? `Available saved history: ${formatDDMMYYYY(historyEarliestDate)} to ${formatDDMMYYYY(historyLatestDate)} (Trick 1 & Trick 2)`
+                  : "Saved Trick 1 & Trick 2 detections are stored automatically for 31+ calendar days."}
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px",
+              }}
+            >
+              <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#475569", fontFamily: "Satoshi, sans-serif" }}>
+                <span>From Date</span>
+                <input
+                  type="date"
+                  value={historyFromDate}
+                  min={historyEarliestDate || undefined}
+                  max={historyToDate || historyLatestDate || undefined}
+                  onChange={(e) => {
+                    setHistoryFromDate(e.target.value);
+                    setHistoryExportMsg("");
+                  }}
+                  style={{
+                    padding: "7px 10px",
+                    borderRadius: "8px",
+                    border: "1px solid #CBD5E1",
+                    background: "#F8FAFC",
+                    color: "#0F2044",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    fontFamily: "Satoshi, sans-serif",
+                  }}
+                />
+              </label>
+
+              <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#475569", fontFamily: "Satoshi, sans-serif" }}>
+                <span>To Date</span>
+                <input
+                  type="date"
+                  value={historyToDate}
+                  min={historyFromDate || historyEarliestDate || undefined}
+                  max={historyLatestDate || undefined}
+                  onChange={(e) => {
+                    setHistoryToDate(e.target.value);
+                    setHistoryExportMsg("");
+                  }}
+                  style={{
+                    padding: "7px 10px",
+                    borderRadius: "8px",
+                    border: "1px solid #CBD5E1",
+                    background: "#F8FAFC",
+                    color: "#0F2044",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    fontFamily: "Satoshi, sans-serif",
+                  }}
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={handleDownloadHistoryExcel}
+                disabled={downloadingExcel}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  background: "#0F2044",
+                  color: "#FFFFFF",
+                  border: "none",
+                  borderRadius: "10px",
+                  padding: "9px 16px",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  fontFamily: "Satoshi, sans-serif",
+                  cursor: downloadingExcel ? "not-allowed" : "pointer",
+                  opacity: downloadingExcel ? 0.7 : 1,
+                }}
+              >
+                <DownloadSimple size={16} weight="bold" />
+                <span>{downloadingExcel ? "Preparing Excel..." : "Download Excel"}</span>
+              </button>
+            </div>
+          </div>
+
+          {historyExportMsg && (
+            <div
+              style={{
+                marginTop: "12px",
+                padding: "8px 12px",
+                borderRadius: "8px",
+                fontSize: "12px",
+                fontWeight: 600,
+                fontFamily: "Satoshi, sans-serif",
+                background: historyExportIsError ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)",
+                color: historyExportIsError ? "#DC2626" : "#047857",
+                border: `1px solid ${historyExportIsError ? "rgba(239,68,68,0.25)" : "rgba(16,185,129,0.25)"}`,
+              }}
+            >
+              {historyExportMsg}
+            </div>
+          )}
         </div>
       </div>
 

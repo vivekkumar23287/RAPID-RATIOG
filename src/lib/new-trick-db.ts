@@ -4,6 +4,12 @@ import path from "path";
 import { mergeAddOnlyCompanies, normalizeDailySymbol, shouldResetForNewTradingDay } from "./daily-add-only";
 import { getISTMarketTime } from "./nse-calendar";
 import { getLatestCompleted15mSlot } from "./smart-refresh-helpers";
+import {
+  saveScannerHistoryRecords,
+  formatISTTime12h,
+  type ScannerHistoryInput,
+  type ScannerCategory,
+} from "./scanner-history";
 
 export interface GapSignalRecord {
   id?: number;
@@ -304,6 +310,15 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
   }
 
   // Persist to Neon DB using atomic ADD-ONLY insert (unique on scanner_id, nse_symbol, trading_date)
+  const historyInputs: ScannerHistoryInput[] = [];
+  const lastScannedIST = mergedSnapshot.lastScannedAtIST || formatISTTime12h();
+  const scannerCatMap: Record<string, { cat: ScannerCategory; tf: "15m" | "1h" }> = {
+    bullish15m: { cat: "15M_BULLISH", tf: "15m" },
+    bearish15m: { cat: "15M_BEARISH", tf: "15m" },
+    bullish1h: { cat: "1H_BULLISH", tf: "1h" },
+    bearish1h: { cat: "1H_BEARISH", tf: "1h" },
+  };
+
   try {
     await initNewTrickDB();
     const scannerDatasets = [
@@ -315,9 +330,22 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
 
     for (const sc of scannerDatasets) {
       if (sc.status === "SUCCESS") {
+        const mapped = scannerCatMap[sc.id];
         for (const r of sc.records) {
           const normalizedSym = normalizeDailySymbol(r.nse_symbol);
           if (!normalizedSym) continue;
+          if (mapped) {
+            historyInputs.push({
+              tradingDate: r.trading_date || mergedSnapshot.tradingDate,
+              companyName: r.company_name,
+              nseSymbol: normalizedSym,
+              trickNumber: 2,
+              scannerCategory: mapped.cat,
+              timeframe: mapped.tf,
+              firstDetectedIST: r.added_at || formatISTTime12h(),
+              lastScannedIST,
+            });
+          }
           try {
             await sql`
               INSERT INTO new_trick_3c_current (
@@ -359,6 +387,10 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
     }
   } catch (err: any) {
     console.warn("[NEW-TRICK-DB] Neon DB 3C snapshot sync error (saved locally):", err.message);
+  }
+
+  if (historyInputs.length > 0) {
+    await saveScannerHistoryRecords(historyInputs);
   }
 }
 
@@ -579,6 +611,20 @@ export async function saveGapSignals(signals: GapSignalRecord[]): Promise<number
   } catch (err: any) {
     console.warn("[NEW-TRICK-DB] Neon DB insert failed (saved to local backup):", err.message);
   }
+
+  // Persist to unified historical storage (31+ days retention, deduplicated)
+  const nowIST = formatISTTime12h();
+  const t1History: ScannerHistoryInput[] = signals.map((s) => ({
+    tradingDate: s.trading_date,
+    companyName: s.company_name,
+    nseSymbol: s.nse_symbol,
+    trickNumber: 1,
+    scannerCategory: s.signal_type === "GAP_UP" ? "GAP_UP" : "GAP_DOWN",
+    timeframe: "15m",
+    firstDetectedIST: s.scan_time || nowIST,
+    lastScannedIST: nowIST,
+  }));
+  await saveScannerHistoryRecords(t1History);
 
   return signals.length;
 }
