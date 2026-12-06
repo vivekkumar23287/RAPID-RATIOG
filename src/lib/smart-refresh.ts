@@ -190,6 +190,10 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
           { maxAttempts: 3, baseDelayMs: 300 }
         );
 
+        const rawSyms = (res.data || []).map((d) => normalizeNseSymbol(d.nsecode || d.name || "")).filter(Boolean);
+        console.log(
+          `[TRICK2-SMART-REFRESH] ${dir} ${tf} | ${nowIST} | Clause: ${clause} | RawCount: ${res.data?.length || 0} | Symbols: ${rawSyms.join(", ")}`
+        );
         const seen = new Set<string>();
         const records: ThreeCandleGapRecord[] = [];
         for (const item of res.data as ChartinkRawItem[]) {

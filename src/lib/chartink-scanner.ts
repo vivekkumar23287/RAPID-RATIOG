@@ -225,7 +225,7 @@ export async function queryChartinkScreener(
         "Referer": "https://chartink.com/screener",
       },
       body: new URLSearchParams({ scan_clause: clause }).toString(),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(10000),
       next: { revalidate: 0 },
     });
 
@@ -501,6 +501,10 @@ export async function run3CGapScan(options: {
                 }
                 throw new Error(res.error || `Scanner ${scannerName} failed`);
               }
+              const rawSyms = (res.data || []).map((d) => normalizeNseSymbol(d.nsecode || d.name || "")).filter(Boolean);
+              console.log(
+                `[TRICK2-CHARTINK] ${scannerName} | ${nowIST} | Clause: ${clause} | RawCount: ${res.data?.length || 0} | Symbols: ${rawSyms.join(", ")}`
+              );
               return res;
             },
             { maxAttempts: 3, baseDelayMs: 350 }
