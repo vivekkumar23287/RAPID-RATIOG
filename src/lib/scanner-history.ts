@@ -89,11 +89,13 @@ export async function initScannerHistoryTable(): Promise<void> {
         first_detected_ist VARCHAR(30) NOT NULL,
         last_scanned_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         last_scanned_ist VARCHAR(30) NOT NULL,
+        daily_snapshot_finalized_at TIMESTAMP WITH TIME ZONE,
         UNIQUE(trading_date, scanner_category, normalized_symbol)
       );
     `;
     try {
       await sql`ALTER TABLE scanner_detection_history ADD COLUMN IF NOT EXISTS rsi_value DECIMAL;`;
+      await sql`ALTER TABLE scanner_detection_history ADD COLUMN IF NOT EXISTS daily_snapshot_finalized_at TIMESTAMP WITH TIME ZONE;`;
     } catch (_) {}
     await sql`
       CREATE INDEX IF NOT EXISTS idx_scanner_hist_date_cat
