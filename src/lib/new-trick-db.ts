@@ -1,7 +1,9 @@
 import { sql } from "./db";
 import fs from "fs";
 import path from "path";
-import { mergeAddOnlyCompanies, shouldResetForNewTradingDay } from "./daily-add-only";
+import { mergeAddOnlyCompanies, normalizeDailySymbol, shouldResetForNewTradingDay } from "./daily-add-only";
+import { getISTMarketTime } from "./nse-calendar";
+import { getLatestCompleted15mSlot } from "./smart-refresh-helpers";
 
 export interface GapSignalRecord {
   id?: number;
@@ -248,9 +250,33 @@ export function resetDaily3CSnapshotIfNeeded(now: Date = new Date()): {
 
 export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promise<void> {
   ensureLocalDir();
-  // Daily Add-Only Merge against any existing same-day snapshot so companies are never removed during the day
+  // Daily Add-Only Merge against any existing same-day snapshot (local file or Neon DB)
   const existingSameDay = loadCurrent3CSnapshot();
-  const prev = existingSameDay && existingSameDay.tradingDate === snapshot.tradingDate ? existingSameDay : null;
+  let prev = existingSameDay && existingSameDay.tradingDate === snapshot.tradingDate ? existingSameDay : null;
+
+  if (!prev) {
+    try {
+      await initNewTrickDB();
+      const dbRows = await sql`
+        SELECT company_name, nse_symbol, direction, timeframe, candle3_close_time,
+               trading_date, price, change_percent, scanner_id
+        FROM new_trick_3c_current
+        WHERE trading_date = ${snapshot.tradingDate}
+        ORDER BY first_detected_at ASC, id ASC;
+      `;
+      if (dbRows && dbRows.length > 0) {
+        const rows = dbRows as any[];
+        prev = {
+          tradingDate: snapshot.tradingDate,
+          updatedAt: snapshot.updatedAt,
+          m15Up: rows.filter((r) => r.scanner_id === "bullish15m"),
+          m15Down: rows.filter((r) => r.scanner_id === "bearish15m"),
+          h1Up: rows.filter((r) => r.scanner_id === "bullish1h"),
+          h1Down: rows.filter((r) => r.scanner_id === "bearish1h"),
+        };
+      }
+    } catch (_) {}
+  }
 
   const mergedSnapshot: Trick2SnapshotData = {
     ...snapshot,
@@ -277,7 +303,7 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
     saveLocal3CSignals(allRecords);
   }
 
-  // Persist to Neon DB using idempotent ADD-ONLY upsert (unique on scanner_id, nse_symbol, trading_date)
+  // Persist to Neon DB using atomic ADD-ONLY insert (unique on scanner_id, nse_symbol, trading_date)
   try {
     await initNewTrickDB();
     const scannerDatasets = [
@@ -290,22 +316,20 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
     for (const sc of scannerDatasets) {
       if (sc.status === "SUCCESS") {
         for (const r of sc.records) {
+          const normalizedSym = normalizeDailySymbol(r.nse_symbol);
+          if (!normalizedSym) continue;
           try {
             await sql`
               INSERT INTO new_trick_3c_current (
                 scanner_id, company_name, nse_symbol, direction, timeframe,
-                trading_date, candle3_close_time, status, data_source, price, change_percent
+                trading_date, candle3_close_time, status, data_source, price, change_percent, first_detected_at
               ) VALUES (
-                ${sc.id}, ${r.company_name}, ${r.nse_symbol}, ${r.direction}, ${r.timeframe},
+                ${sc.id}, ${r.company_name}, ${normalizedSym}, ${r.direction}, ${r.timeframe},
                 ${r.trading_date}, ${r.candle3_close_time}, 'CURRENT', 'Chartink Futures',
-                ${r.price ?? null}, ${r.change_percent ?? null}
+                ${r.price ?? null}, ${r.change_percent ?? null}, CURRENT_TIMESTAMP
               )
               ON CONFLICT (scanner_id, nse_symbol, trading_date)
-              DO UPDATE SET
-                company_name = EXCLUDED.company_name,
-                price = COALESCE(EXCLUDED.price, new_trick_3c_current.price),
-                change_percent = COALESCE(EXCLUDED.change_percent, new_trick_3c_current.change_percent),
-                updated_at = CURRENT_TIMESTAMP;
+              DO NOTHING;
             `;
           } catch (_) {}
         }
@@ -477,10 +501,14 @@ export async function initNewTrickDB(): Promise<void> {
         data_source VARCHAR(50) NOT NULL DEFAULT 'Chartink Futures',
         price DECIMAL,
         change_percent DECIMAL,
+        first_detected_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(scanner_id, nse_symbol, trading_date)
       );
     `;
+    try {
+      await sql`ALTER TABLE new_trick_3c_current ADD COLUMN IF NOT EXISTS first_detected_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;`;
+    } catch (_) {}
     await sql`CREATE INDEX IF NOT EXISTS idx_new_trick_3c_cur_date ON new_trick_3c_current(trading_date, scanner_id);`;
 
     // Scan logs table
@@ -655,18 +683,19 @@ export async function getGapSignals(params: {
 }> {
   let rows: GapSignalRecord[] = [];
   // Calculate today in Asia/Kolkata
-  const todayIST = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).format(new Date());
+  const now = new Date();
+  const istInfo = getISTMarketTime(now);
+  const totalMin = istInfo.hour * 60 + istInfo.minute;
+  const activeTradingDate =
+    istInfo.isTradingDay && totalMin >= 9 * 60 + 15
+      ? istInfo.dateStr
+      : getLatestCompleted15mSlot(now).tradingDate;
 
-  const targetDate: string = params.date || todayIST;
-  const isToday = targetDate === todayIST;
+  const targetDate: string = params.date || activeTradingDate;
+  const isToday = targetDate === activeTradingDate;
 
   if (isToday) {
-    resetDaily3CSnapshotIfNeeded();
+    resetDaily3CSnapshotIfNeeded(now);
   }
 
   // 1. Try Neon DB
@@ -768,18 +797,19 @@ export async function get3CGapSignals(params: {
   h1Up: ThreeCandleGapRecord[];
   h1Down: ThreeCandleGapRecord[];
 }> {
-  const todayIST = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).format(new Date());
+  const now = new Date();
+  const istInfo = getISTMarketTime(now);
+  const totalMin = istInfo.hour * 60 + istInfo.minute;
+  const activeTradingDate =
+    istInfo.isTradingDay && totalMin >= 9 * 60 + 15
+      ? istInfo.dateStr
+      : getLatestCompleted15mSlot(now).tradingDate;
 
-  const targetDate: string = params.date || todayIST;
-  const isToday = targetDate === todayIST;
+  const targetDate: string = params.date || activeTradingDate;
+  const isToday = targetDate === activeTradingDate;
 
   if (isToday) {
-    resetDaily3CSnapshotIfNeeded();
+    resetDaily3CSnapshotIfNeeded(now);
   }
 
   const dedupeRecords = (items: ThreeCandleGapRecord[]) => {
@@ -847,10 +877,10 @@ export async function get3CGapSignals(params: {
     await initNewTrickDB();
     const curRows = await sql`
       SELECT company_name, nse_symbol, direction, timeframe, candle3_close_time,
-             trading_date, price, change_percent, scanner_id, updated_at
+             trading_date, price, change_percent, scanner_id, first_detected_at, updated_at
       FROM new_trick_3c_current
       WHERE trading_date = ${targetDate}
-      ORDER BY id ASC;
+      ORDER BY first_detected_at ASC, id ASC;
     `;
     if (curRows && curRows.length > 0) {
       const m15Up = dedupeRecords((curRows as any[]).filter(r => r.scanner_id === "bullish15m"));

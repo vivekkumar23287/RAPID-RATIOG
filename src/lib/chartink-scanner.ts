@@ -3,6 +3,7 @@ import {
   save3CGapSignals,
   save3CCurrentSnapshot,
   loadCurrent3CSnapshot,
+  get3CGapSignals,
   resetDaily3CSnapshotIfNeeded,
   logScanExecution,
   GapSignalRecord,
@@ -427,9 +428,24 @@ export async function run3CGapScan(options: {
 
       resetDaily3CSnapshotIfNeeded();
 
-      // Only reuse previous snapshot if it belongs to the SAME trading date
+      // Only reuse previous snapshot if it belongs to the SAME trading date; fall back to DB if local cache is missing
       const rawPrev = loadCurrent3CSnapshot();
-      const prevSnapshot = rawPrev && rawPrev.tradingDate === tradingDate ? rawPrev : null;
+      let prevSnapshot = rawPrev && rawPrev.tradingDate === tradingDate ? rawPrev : null;
+      if (!prevSnapshot) {
+        const dbPrev = await get3CGapSignals({ date: tradingDate });
+        if (dbPrev && !dbPrev.isPending) {
+          prevSnapshot = {
+            tradingDate,
+            updatedAt: new Date().toISOString(),
+            lastScannedAtIST: dbPrev.lastScannedAtIST,
+            m15Up: dbPrev.m15Up,
+            m15Down: dbPrev.m15Down,
+            h1Up: dbPrev.h1Up,
+            h1Down: dbPrev.h1Down,
+            scannerMeta: dbPrev.scannerMeta,
+          };
+        }
+      }
 
       const parseAndDedupe = (
         rawItems: ChartinkRawItem[],

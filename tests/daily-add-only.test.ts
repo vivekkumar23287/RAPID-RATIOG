@@ -102,3 +102,29 @@ test("3. Daily 9:15 AM IST reset logic respects trading days, catch-up, weekends
     false
   );
 });
+
+test("4. Exact multi-scan append sequence preserves first-detected order and ignores duplicates", () => {
+  const toRecs = (syms: string[]) => syms.map((s) => ({ company_name: s, nse_symbol: s }));
+
+  const scan1 = mergeAddOnlyCompanies<DailyCompanyRecord>(
+    [],
+    toRecs(["1", "8", "2", "4", "9", "3", "7", "6"]),
+    "2026-12-04"
+  );
+  assert.deepEqual(
+    scan1.map((c) => c.nse_symbol),
+    ["1", "8", "2", "4", "9", "3", "7", "6"]
+  );
+
+  const scan2 = mergeAddOnlyCompanies(scan1, toRecs(["5", "4", "9"]), "2026-12-04");
+  assert.deepEqual(
+    scan2.map((c) => c.nse_symbol),
+    ["1", "8", "2", "4", "9", "3", "7", "6", "5"]
+  );
+
+  const scan3 = mergeAddOnlyCompanies(scan2, toRecs(["10", "2", "5", "11"]), "2026-12-04");
+  assert.deepEqual(
+    scan3.map((c) => c.nse_symbol),
+    ["1", "8", "2", "4", "9", "3", "7", "6", "5", "10", "11"]
+  );
+});
