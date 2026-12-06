@@ -5,14 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { List, X } from "@phosphor-icons/react";
-import { prefetchAllNiftyPrices, prefetchSheetTricks } from "@/lib/data-cache";
+import { prefetchAllNiftyPrices } from "@/lib/data-cache";
 
 const navLinks = [
   { label: "Home", href: "/" },
   { label: "Company", href: "/prices" },
-  { label: "Tricks", href: "/trick-in-nse" },
   { label: "New Trick", href: "/new-trick" },
-  { label: "Sheet Flow", href: "/sheetflow" },
 ];
 
 export default function Navbar() {
@@ -136,7 +134,6 @@ export default function Navbar() {
               onMouseEnter={(e) => {
                 setHoveredIdx(i);
                 if (link.href === "/prices") prefetchAllNiftyPrices();
-                if (link.href === "/sheetflow") prefetchSheetTricks();
                 const rect = e.currentTarget.getBoundingClientRect();
                 const parentRect = e.currentTarget.parentElement?.getBoundingClientRect();
                 if (parentRect) {
