@@ -48,16 +48,16 @@ export const SCANNER_WORKSHEETS: Array<{
   trickNumber: 1 | 2 | 3;
   timeframe: "5m" | "15m" | "30m" | "1h";
 }> = [
-  { category: "GAP_UP", sheetName: "Trick 1 — Gap Up", scannerTypeLabel: "Gap Up", trickNumber: 1, timeframe: "15m" },
-  { category: "GAP_DOWN", sheetName: "Trick 1 — Gap Down", scannerTypeLabel: "Gap Down", trickNumber: 1, timeframe: "15m" },
-  { category: "15M_BULLISH", sheetName: "Trick 2 — 15m Bullish", scannerTypeLabel: "15m Bullish", trickNumber: 2, timeframe: "15m" },
-  { category: "15M_BEARISH", sheetName: "Trick 2 — 15m Bearish", scannerTypeLabel: "15m Bearish", trickNumber: 2, timeframe: "15m" },
-  { category: "1H_BULLISH", sheetName: "Trick 2 — 1h Bullish", scannerTypeLabel: "1h Bullish", trickNumber: 2, timeframe: "1h" },
-  { category: "1H_BEARISH", sheetName: "Trick 2 — 1h Bearish", scannerTypeLabel: "1h Bearish", trickNumber: 2, timeframe: "1h" },
-  { category: "5M_RSI_60", sheetName: "Trick 3 — 5m RSI Above 60", scannerTypeLabel: "5m RSI Above 60", trickNumber: 3, timeframe: "5m" },
-  { category: "15M_RSI_60", sheetName: "Trick 3 — 15m RSI Above 60", scannerTypeLabel: "15m RSI Above 60", trickNumber: 3, timeframe: "15m" },
-  { category: "30M_RSI_60", sheetName: "Trick 3 — 30m RSI Above 60", scannerTypeLabel: "30m RSI Above 60", trickNumber: 3, timeframe: "30m" },
-  { category: "1H_RSI_60", sheetName: "Trick 3 — 1h RSI Above 60", scannerTypeLabel: "1h RSI Above 60", trickNumber: 3, timeframe: "1h" },
+  { category: "GAP_UP", sheetName: "Gap Up", scannerTypeLabel: "Gap Up", trickNumber: 1, timeframe: "15m" },
+  { category: "GAP_DOWN", sheetName: "Gap Down", scannerTypeLabel: "Gap Down", trickNumber: 1, timeframe: "15m" },
+  { category: "15M_BULLISH", sheetName: "15m Bullish", scannerTypeLabel: "15m Bullish", trickNumber: 2, timeframe: "15m" },
+  { category: "15M_BEARISH", sheetName: "15m Bearish", scannerTypeLabel: "15m Bearish", trickNumber: 2, timeframe: "15m" },
+  { category: "1H_BULLISH", sheetName: "1h Bullish", scannerTypeLabel: "1h Bullish", trickNumber: 2, timeframe: "1h" },
+  { category: "1H_BEARISH", sheetName: "1h Bearish", scannerTypeLabel: "1h Bearish", trickNumber: 2, timeframe: "1h" },
+  { category: "5M_RSI_60", sheetName: "5m RSI Above 60", scannerTypeLabel: "5m RSI Above 60", trickNumber: 3, timeframe: "5m" },
+  { category: "15M_RSI_60", sheetName: "15m RSI Above 60", scannerTypeLabel: "15m RSI Above 60", trickNumber: 3, timeframe: "15m" },
+  { category: "30M_RSI_60", sheetName: "30m RSI Above 60", scannerTypeLabel: "30m RSI Above 60", trickNumber: 3, timeframe: "30m" },
+  { category: "1H_RSI_60", sheetName: "1h RSI Above 60", scannerTypeLabel: "1h RSI Above 60", trickNumber: 3, timeframe: "1h" },
 ];
 
 export function formatISTTime12h(date: Date = new Date()): string {
@@ -140,38 +140,22 @@ export function buildScannerHistoryWorkbook(
 
   for (const wsDef of sheets) {
     const items = dedupeAndSortHistoryRows(byCategory[wsDef.category] || []);
-    const isTrick3 = wsDef.trickNumber === 3;
 
-    const sheetRows = items.map((item) => {
-      const base: Record<string, string | number> = {
-        "Trading Date": formatIndianDate(item.trading_date),
-        Company: item.company_name,
-        "NSE Symbol": item.normalized_symbol,
-        "Scanner Type": wsDef.scannerTypeLabel,
-        Timeframe: wsDef.timeframe,
-        "First Detected": item.first_detected_ist,
-      };
-      if (isTrick3) {
-        base["RSI(23)"] =
-          item.rsi_value != null && Number.isFinite(Number(item.rsi_value))
-            ? Number(Number(item.rsi_value).toFixed(2))
-            : "—";
-      }
-      return base;
-    });
+    const sheetRows = items.map((item) => ({
+      "Trading Date": formatIndianDate(item.trading_date),
+      "Company Name": item.company_name,
+      "NSE Code": item.normalized_symbol,
+      "First Detected Time": item.first_detected_ist,
+    }));
 
-    const headers = isTrick3
-      ? ["Trading Date", "Company", "NSE Symbol", "Scanner Type", "Timeframe", "First Detected", "RSI(23)"]
-      : ["Trading Date", "Company", "NSE Symbol", "Scanner Type", "Timeframe", "First Detected"];
+    const headers = ["Trading Date", "Company Name", "NSE Code", "First Detected Time"];
 
     const ws =
       sheetRows.length > 0
         ? xlsx.utils.json_to_sheet(sheetRows)
         : xlsx.utils.aoa_to_sheet([headers]);
 
-    ws["!cols"] = isTrick3
-      ? [{ wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 10 }]
-      : [{ wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 16 }];
+    ws["!cols"] = [{ wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 20 }];
     xlsx.utils.book_append_sheet(wb, ws, wsDef.sheetName.slice(0, 31));
   }
 

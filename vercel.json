@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/trick3-rsi",
-      "schedule": "*/5 3-10 * * 1-5"
-    }
-  ]
-}

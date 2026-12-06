@@ -149,19 +149,25 @@ test("4. Excel workbook contains all 10 scanner worksheets for All Tricks and fi
     SCANNER_WORKSHEETS.map((s) => s.sheetName.slice(0, 31))
   );
 
-  const gapUpSheet = xlsx.utils.sheet_to_json<Record<string, string>>(wbAll.Sheets["Trick 1 — Gap Up"]);
+  const gapUpSheet = xlsx.utils.sheet_to_json<Record<string, string>>(wbAll.Sheets["Gap Up"]);
   assert.equal(gapUpSheet.length, 2);
   assert.equal(gapUpSheet[0]["Trading Date"], "06-12-2026");
-  assert.equal(gapUpSheet[0]["Company"], "RELIANCE");
-  assert.equal(gapUpSheet[0]["NSE Symbol"], "RELIANCE");
-  assert.equal(gapUpSheet[0]["First Detected"], "09:31 AM");
+  assert.equal(gapUpSheet[0]["Company Name"], "RELIANCE");
+  assert.equal(gapUpSheet[0]["NSE Code"], "RELIANCE");
+  assert.equal(gapUpSheet[0]["First Detected Time"], "09:31 AM");
   assert.equal(gapUpSheet[1]["Trading Date"], "10-01-2027");
 
-  const rsi5mSheet = xlsx.utils.sheet_to_json<Record<string, string | number>>(wbAll.Sheets["Trick 3 — 5m RSI Above 60"]);
+  const rsi5mSheet = xlsx.utils.sheet_to_json<Record<string, string | number>>(wbAll.Sheets["5m RSI Above 60"]);
   assert.equal(rsi5mSheet.length, 1);
-  assert.equal(rsi5mSheet[0]["NSE Symbol"], "SBIN");
-  assert.equal(rsi5mSheet[0]["RSI(23)"], 67.42);
+  assert.equal(rsi5mSheet[0]["NSE Code"], "SBIN");
+  assert.equal(rsi5mSheet[0]["First Detected Time"], "10:05 AM");
+
+  const wbT1 = xlsx.read(buildScannerHistoryWorkbook(byCategory, "1"), { type: "buffer" });
+  assert.deepEqual(wbT1.SheetNames, ["Gap Up", "Gap Down"]);
+
+  const wbT2 = xlsx.read(buildScannerHistoryWorkbook(byCategory, "2"), { type: "buffer" });
+  assert.deepEqual(wbT2.SheetNames, ["15m Bullish", "15m Bearish", "1h Bullish", "1h Bearish"]);
 
   const wbT3 = xlsx.read(buildScannerHistoryWorkbook(byCategory, "3"), { type: "buffer" });
-  assert.equal(wbT3.SheetNames.length, 4);
+  assert.deepEqual(wbT3.SheetNames, ["5m RSI Above 60", "15m RSI Above 60", "30m RSI Above 60", "1h RSI Above 60"]);
 });

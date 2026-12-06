@@ -1,0 +1,18 @@
+name: Trick 3 RSI(23) > 60 Automated 5-Min Scanner
+
+on:
+  schedule:
+    # Runs every 5 minutes during NSE market hours (03:45-10:05 UTC == 09:15-15:35 IST, Mon-Fri)
+    - cron: "*/5 3-10 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  trigger-trick3-rsi:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.SITE_URL != '' }}
+    steps:
+      - name: Trigger Trick 3 RSI Scanner Endpoint
+        run: |
+          curl -fsS -X POST "${{ secrets.SITE_URL }}/api/new-trick/trick3" \
+            -H "Content-Type: application/json" \
+            -m 60

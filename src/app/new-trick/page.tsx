@@ -544,33 +544,16 @@ export default function NewTrickPage() {
                   {item.company_name}
                 </span>
 
-                {/* Right: NSE Symbol / Code + optional Trick 3 timeframe count pill */}
+                {/* Right: NSE Symbol / Code */}
                 <span
                   style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
                     fontSize: "12px",
                     fontWeight: 700,
                     color: rowSymbolColor,
                     textAlign: "right",
                   }}
                 >
-                  {item.timeframeCount && item.timeframeCount >= 2 && (
-                    <span
-                      style={{
-                        fontSize: "10px",
-                        fontWeight: 800,
-                        padding: "1px 6px",
-                        borderRadius: "8px",
-                        background: "#16A34A",
-                        color: "#FFFFFF",
-                      }}
-                    >
-                      {item.timeframeCount}/4
-                    </span>
-                  )}
-                  <span>{item.nse_symbol}</span>
+                  {item.nse_symbol}
                 </span>
               </Link>
             );
@@ -968,7 +951,7 @@ export default function NewTrickPage() {
               </label>
 
               <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#475569", fontFamily: "Satoshi, sans-serif" }}>
-                <span>Trick</span>
+                <span>Select Trick</span>
                 <select
                   value={historyTrickFilter}
                   onChange={(e) => {

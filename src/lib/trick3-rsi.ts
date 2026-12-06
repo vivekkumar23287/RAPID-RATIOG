@@ -126,6 +126,7 @@ export async function loadTrick3Snapshot(now: Date = new Date()): Promise<Trick3
         rsi1h: [],
       };
       let lastScannedAtIST: string | undefined;
+      let latestUpdatedAtMs = 0;
       for (const r of rows as any[]) {
         const sid = r.scanner_id as Trick3TimeframeId;
         if (grouped[sid]) {
@@ -138,11 +139,15 @@ export async function loadTrick3Snapshot(now: Date = new Date()): Promise<Trick3
             lastScannedAtIST = r.scanned_at_ist;
             emptyMeta[sid] = { status: "SUCCESS", lastScannedAtIST: r.scanned_at_ist };
           }
+          if (r.updated_at) {
+            const ms = new Date(r.updated_at).getTime();
+            if (Number.isFinite(ms) && ms > latestUpdatedAtMs) latestUpdatedAtMs = ms;
+          }
         }
       }
       return {
         tradingDate: targetDate,
-        updatedAt: new Date().toISOString(),
+        updatedAt: latestUpdatedAtMs > 0 ? new Date(latestUpdatedAtMs).toISOString() : new Date(0).toISOString(),
         lastScannedAtIST,
         ...grouped,
         scannerMeta: emptyMeta,
