@@ -6,7 +6,6 @@ import {
   queryScannerHistory,
   validateDateRange,
 } from "@/lib/scanner-history";
-import { recoverMissedDailyBackupIfNeeded } from "@/lib/daily-backup";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +16,6 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    await recoverMissedDailyBackupIfNeeded().catch(() => {});
     const { searchParams } = new URL(req.url);
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");

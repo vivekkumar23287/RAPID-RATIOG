@@ -89,13 +89,11 @@ export async function initScannerHistoryTable(): Promise<void> {
         first_detected_ist VARCHAR(30) NOT NULL,
         last_scanned_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         last_scanned_ist VARCHAR(30) NOT NULL,
-        daily_snapshot_finalized_at TIMESTAMP WITH TIME ZONE,
         UNIQUE(trading_date, scanner_category, normalized_symbol)
       );
     `;
     try {
       await sql`ALTER TABLE scanner_detection_history ADD COLUMN IF NOT EXISTS rsi_value DECIMAL;`;
-      await sql`ALTER TABLE scanner_detection_history ADD COLUMN IF NOT EXISTS daily_snapshot_finalized_at TIMESTAMP WITH TIME ZONE;`;
     } catch (_) {}
     await sql`
       CREATE INDEX IF NOT EXISTS idx_scanner_hist_date_cat
@@ -147,30 +145,37 @@ export async function saveScannerHistoryRecords(records: ScannerHistoryInput[]):
   saveLocalHistoryRows(rowsToSave);
 
   let savedCount = 0;
-  try {
-    await initScannerHistoryTable();
-    for (const row of rowsToSave) {
-      await sql`
-        INSERT INTO scanner_detection_history (
-          trading_date, company_name, normalized_symbol, trick_number,
-          scanner_category, timeframe, rsi_value, first_detected_at, first_detected_ist,
-          last_scanned_at, last_scanned_ist
-        ) VALUES (
-          ${row.trading_date}, ${row.company_name}, ${row.normalized_symbol}, ${row.trick_number},
-          ${row.scanner_category}, ${row.timeframe}, ${row.rsi_value ?? null}, CURRENT_TIMESTAMP, ${row.first_detected_ist},
-          CURRENT_TIMESTAMP, ${row.last_scanned_ist}
-        )
-        ON CONFLICT (trading_date, scanner_category, normalized_symbol)
-        DO UPDATE SET
-          last_scanned_at = CURRENT_TIMESTAMP,
-          last_scanned_ist = EXCLUDED.last_scanned_ist,
-          rsi_value = COALESCE(EXCLUDED.rsi_value, scanner_detection_history.rsi_value);
-      `;
-      savedCount++;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await initScannerHistoryTable();
+      savedCount = 0;
+      for (const row of rowsToSave) {
+        await sql`
+          INSERT INTO scanner_detection_history (
+            trading_date, company_name, normalized_symbol, trick_number,
+            scanner_category, timeframe, rsi_value, first_detected_at, first_detected_ist,
+            last_scanned_at, last_scanned_ist
+          ) VALUES (
+            ${row.trading_date}, ${row.company_name}, ${row.normalized_symbol}, ${row.trick_number},
+            ${row.scanner_category}, ${row.timeframe}, ${row.rsi_value ?? null}, CURRENT_TIMESTAMP, ${row.first_detected_ist},
+            CURRENT_TIMESTAMP, ${row.last_scanned_ist}
+          )
+          ON CONFLICT (trading_date, scanner_category, normalized_symbol)
+          DO UPDATE SET
+            last_scanned_at = CURRENT_TIMESTAMP,
+            last_scanned_ist = EXCLUDED.last_scanned_ist,
+            rsi_value = COALESCE(EXCLUDED.rsi_value, scanner_detection_history.rsi_value);
+        `;
+        savedCount++;
+      }
+      return savedCount;
+    } catch (err: any) {
+      console.error(`[SCANNER-HISTORY] Neon DB upsert attempt ${attempt}/${maxAttempts} failed:`, err?.message);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 300 * attempt));
+      }
     }
-  } catch (err: any) {
-    console.warn("[SCANNER-HISTORY] Neon DB upsert warning (saved locally):", err?.message);
-    return rowsToSave.length;
   }
 
   return savedCount;

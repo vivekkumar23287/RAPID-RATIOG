@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGapSignals, get3CGapSignals, getScannerStatusSummary } from "@/lib/new-trick-db";
 import { getNextExpectedScanIST, getMissedScanWarning } from "@/lib/smart-refresh-helpers";
-import { recoverMissedDailyBackupIfNeeded } from "@/lib/daily-backup";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +8,6 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || undefined;
-
-    // Non-blocking startup/request-time recovery check for any missed 4:00 PM IST backup
-    recoverMissedDailyBackupIfNeeded().catch(() => {});
 
     // Fetch Trick 1, Trick 2, and latest scan log status concurrently
     let [t1Results, t2Results, statusSummary] = await Promise.all([

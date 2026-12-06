@@ -70,13 +70,23 @@ export default function ScannerHistoryPage() {
     setUndoStack((prev) => [...prev.slice(-24), current.map((r) => ({ ...r }))]);
   }, []);
 
-  const handleLoadHistory = async () => {
-    if (!fromDate || !toDate) {
+  const getTodayIST = () =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+  const handleLoadHistory = async (overrideFrom?: string, overrideTo?: string) => {
+    const targetFrom = overrideFrom ?? fromDate;
+    const targetTo = overrideTo ?? toDate;
+    if (!targetFrom || !targetTo) {
       setStatusIsError(true);
       setStatusMessage("Please select both From Date and To Date.");
       return;
     }
-    if (fromDate > toDate) {
+    if (targetFrom > targetTo) {
       setStatusIsError(true);
       setStatusMessage("From Date cannot be later than To Date.");
       return;
@@ -92,8 +102,8 @@ export default function ScannerHistoryPage() {
     setStatusIsError(false);
 
     try {
-      const url = `/api/history/scanners?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(
-        toDate
+      const url = `/api/history/scanners?from=${encodeURIComponent(targetFrom)}&to=${encodeURIComponent(
+        targetTo
       )}&tricks=${encodeURIComponent(selectedTricks.join(","))}`;
       const res = await fetch(url, { cache: "no-store" });
       const data = await res.json();
@@ -347,6 +357,28 @@ export default function ScannerHistoryPage() {
             gap: "12px",
           }}
         >
+          <button
+            type="button"
+            onClick={() => {
+              const todayIST = getTodayIST();
+              setFromDate(todayIST);
+              setToDate(todayIST);
+              handleLoadHistory(todayIST, todayIST);
+            }}
+            style={{
+              padding: "8px 14px",
+              borderRadius: "8px",
+              border: "1px solid #0F2044",
+              background: fromDate === getTodayIST() && toDate === getTodayIST() ? "#0F2044" : "#FFFFFF",
+              color: fromDate === getTodayIST() && toDate === getTodayIST() ? "#FFFFFF" : "#0F2044",
+              fontSize: "12px",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            Today
+          </button>
+
           <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#475569" }}>
             <span>From Date</span>
             <input
@@ -484,7 +516,7 @@ export default function ScannerHistoryPage() {
 
           <button
             type="button"
-            onClick={handleLoadHistory}
+            onClick={() => handleLoadHistory()}
             disabled={loading}
             style={{
               background: "#0F2044",
