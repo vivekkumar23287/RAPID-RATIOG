@@ -186,6 +186,10 @@ export async function getScannerHistoryDateBounds(): Promise<{
   latestDate: string | null;
   totalRecords: number;
 }> {
+  let dbEarliest: string | null = null;
+  let dbLatest: string | null = null;
+  let dbTotal = 0;
+
   try {
     await initScannerHistoryTable();
     const res = await sql`
@@ -196,25 +200,26 @@ export async function getScannerHistoryDateBounds(): Promise<{
       FROM scanner_detection_history;
     `;
     if (res && res.length > 0 && res[0].earliest_date) {
-      return {
-        earliestDate: res[0].earliest_date,
-        latestDate: res[0].latest_date,
-        totalRecords: Number(res[0].total_records || 0),
-      };
+      dbEarliest = res[0].earliest_date;
+      dbLatest = res[0].latest_date;
+      dbTotal = Number(res[0].total_records || 0);
     }
   } catch (err: any) {
     console.warn("[SCANNER-HISTORY] Bounds query warning:", err?.message);
   }
 
   const local = loadLocalHistory();
-  if (local.length === 0) {
-    return { earliestDate: null, latestDate: null, totalRecords: 0 };
-  }
-  const dates = local.map((r) => r.trading_date).filter(Boolean).sort();
+  const localDates = local.map((r) => r.trading_date).filter(Boolean).sort();
+  const localEarliest = localDates[0] || null;
+  const localLatest = localDates[localDates.length - 1] || null;
+
+  const allEarliest = [dbEarliest, localEarliest].filter(Boolean) as string[];
+  const allLatest = [dbLatest, localLatest].filter(Boolean) as string[];
+
   return {
-    earliestDate: dates[0] || null,
-    latestDate: dates[dates.length - 1] || null,
-    totalRecords: local.length,
+    earliestDate: allEarliest.length > 0 ? allEarliest.sort()[0] : null,
+    latestDate: allLatest.length > 0 ? allLatest.sort().at(-1) || null : null,
+    totalRecords: Math.max(dbTotal, local.length),
   };
 }
 
@@ -248,11 +253,10 @@ export async function queryScannerHistory(params: {
     console.warn("[SCANNER-HISTORY] DB query fallback to local:", err?.message);
   }
 
-  if (rawRows.length === 0) {
-    rawRows = loadLocalHistory().filter(
-      (r) => r.trading_date >= params.fromDate && r.trading_date <= params.toDate
-    );
-  }
+  const localRows = loadLocalHistory().filter(
+    (r) => r.trading_date >= params.fromDate && r.trading_date <= params.toDate
+  );
+  rawRows = [...rawRows, ...localRows];
 
   const deduped = dedupeAndSortHistoryRows(rawRows);
   const byCategory: Record<ScannerCategory, ScannerHistoryRow[]> = {
