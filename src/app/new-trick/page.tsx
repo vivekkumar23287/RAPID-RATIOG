@@ -172,14 +172,14 @@ export default function NewTrickPage() {
     }
   }, [applyTrick3Response]);
 
-  // Initial Trick 3 load + automatic 5-minute refresh without reloading the page
+  // Initial Trick 3 load + read-only display poll for backend-saved results
   useEffect(() => {
     loadTrick3Data(false);
     const t3Interval = setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
-        loadTrick3Data(true);
+        loadTrick3Data(false);
       }
-    }, 5 * 60 * 1000);
+    }, 60 * 1000);
     return () => clearInterval(t3Interval);
   }, [loadTrick3Data]);
 

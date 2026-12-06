@@ -14,6 +14,7 @@ import {
   formatISTTime12h,
   type ScannerHistoryInput,
 } from "./scanner-history";
+import { recordScannerExecution } from "./scanner-monitor";
 import {
   TRICK3_SCANNERS,
   isWithinNSETradingHours,
@@ -295,14 +296,38 @@ export async function runTrick3RsiScan(options?: {
         } catch (dbErr: any) {
           console.warn(`[TRICK3-DB] Save ${sc.id} warning:`, dbErr?.message);
         }
+
+        await recordScannerExecution({
+          trickNumber: 3,
+          scannerCategory: sc.historyCategory,
+          scheduledTimeIST: nowIST,
+          actualTimeIST: nowIST,
+          status: "SUCCESS",
+          rawCount: items.length,
+          newRecordsSaved: items.length,
+          clause: sc.clause,
+          errorDetails: null,
+        });
       } catch (err: any) {
         // Preserve previous successful snapshot and mark STALE (or FAILED if empty)
         const hasPrev = nextData[sc.id].length > 0;
+        const failStatus = hasPrev ? "STALE" : "FAILED";
         nextMeta[sc.id] = {
-          status: hasPrev ? "STALE" : "FAILED",
+          status: failStatus,
           lastScannedAtIST: prev.scannerMeta[sc.id]?.lastScannedAtIST,
           error: err?.message || "Chartink request failed",
         };
+        await recordScannerExecution({
+          trickNumber: 3,
+          scannerCategory: sc.historyCategory,
+          scheduledTimeIST: nowIST,
+          actualTimeIST: nowIST,
+          status: failStatus,
+          rawCount: 0,
+          newRecordsSaved: 0,
+          clause: sc.clause,
+          errorDetails: err?.message || "Chartink request failed",
+        });
       }
 
       if (i < TRICK3_SCANNERS.length - 1) {

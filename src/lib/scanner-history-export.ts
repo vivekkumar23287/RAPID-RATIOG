@@ -33,16 +33,16 @@ export const EXPORT_WORKSHEETS: Array<{
   trickLabel: string;
   scannerLabel: string;
 }> = [
-  { category: "GAP_UP", sheetName: "Trick 1 — Gap Up", trickNumber: 1, trickLabel: "Trick 1", scannerLabel: "Gap Up" },
-  { category: "GAP_DOWN", sheetName: "Trick 1 — Gap Down", trickNumber: 1, trickLabel: "Trick 1", scannerLabel: "Gap Down" },
-  { category: "15M_BULLISH", sheetName: "Trick 2 — 15m Bullish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "15m Bullish" },
-  { category: "15M_BEARISH", sheetName: "Trick 2 — 15m Bearish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "15m Bearish" },
-  { category: "1H_BULLISH", sheetName: "Trick 2 — 1h Bullish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "1h Bullish" },
-  { category: "1H_BEARISH", sheetName: "Trick 2 — 1h Bearish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "1h Bearish" },
-  { category: "5M_RSI_60", sheetName: "Trick 3 — 5m RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "5m RSI Above 60" },
-  { category: "15M_RSI_60", sheetName: "Trick 3 — 15m RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "15m RSI Above 60" },
-  { category: "30M_RSI_60", sheetName: "Trick 3 — 30m RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "30m RSI Above 60" },
-  { category: "1H_RSI_60", sheetName: "Trick 3 — 1h RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "1h RSI Above 60" },
+  { category: "GAP_UP", sheetName: "Trick 1 Gap Up", trickNumber: 1, trickLabel: "Trick 1", scannerLabel: "Gap Up" },
+  { category: "GAP_DOWN", sheetName: "Trick 1 Gap Down", trickNumber: 1, trickLabel: "Trick 1", scannerLabel: "Gap Down" },
+  { category: "15M_BULLISH", sheetName: "Trick 2 15m Bullish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "15m Bullish" },
+  { category: "15M_BEARISH", sheetName: "Trick 2 15m Bearish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "15m Bearish" },
+  { category: "1H_BULLISH", sheetName: "Trick 2 1h Bullish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "1h Bullish" },
+  { category: "1H_BEARISH", sheetName: "Trick 2 1h Bearish", trickNumber: 2, trickLabel: "Trick 2", scannerLabel: "1h Bearish" },
+  { category: "5M_RSI_60", sheetName: "Trick 3 5m RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "5m RSI Above 60" },
+  { category: "15M_RSI_60", sheetName: "Trick 3 15m RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "15m RSI Above 60" },
+  { category: "30M_RSI_60", sheetName: "Trick 3 30m RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "30m RSI Above 60" },
+  { category: "1H_RSI_60", sheetName: "Trick 3 1h RSI", trickNumber: 3, trickLabel: "Trick 3", scannerLabel: "1h RSI Above 60" },
 ];
 
 export function groupPreviewRowsByCategory(

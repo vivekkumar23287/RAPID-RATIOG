@@ -46,7 +46,7 @@ test("1. Preview Excel export creates all 10 worksheets for All Tricks and refle
     EXPORT_WORKSHEETS.map((w) => w.sheetName)
   );
 
-  const gapUpRows = xlsx.utils.sheet_to_json<Record<string, string>>(wb.Sheets["Trick 1 — Gap Up"]);
+  const gapUpRows = xlsx.utils.sheet_to_json<Record<string, string>>(wb.Sheets["Trick 1 Gap Up"]);
   assert.equal(gapUpRows.length, 1);
   assert.equal(gapUpRows[0]["Company Name"], "Edited Reliance Name");
   assert.equal(gapUpRows[0]["Trading Date"], "10-12-2026");

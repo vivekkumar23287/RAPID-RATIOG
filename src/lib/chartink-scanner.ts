@@ -28,6 +28,7 @@ import {
   normalizeNseSymbol,
 } from "./nse-futures-universe";
 import { mergeAddOnlyCompanies } from "./daily-add-only";
+import { recordScannerExecution } from "./scanner-monitor";
 
 const trick2ScanGuard = new ScanExecutionGuard();
 
@@ -343,6 +344,31 @@ export async function runFullChartinkScan(options: {
   if (bothSucceeded) {
     await saveGapSignals([...gapUps, ...gapDowns]);
   }
+
+  await Promise.allSettled([
+    recordScannerExecution({
+      trickNumber: 1,
+      scannerCategory: "GAP_UP",
+      scheduledTimeIST: "09:31 AM IST",
+      actualTimeIST: `${ist.timeStr} IST`,
+      status: resUp.success ? "SUCCESS" : "FAILED",
+      rawCount: gapUps.length,
+      newRecordsSaved: resUp.success ? gapUps.length : 0,
+      clause: CHARTINK_CLAUSE_GAP_UP,
+      errorDetails: resUp.error || null,
+    }),
+    recordScannerExecution({
+      trickNumber: 1,
+      scannerCategory: "GAP_DOWN",
+      scheduledTimeIST: "09:31 AM IST",
+      actualTimeIST: `${ist.timeStr} IST`,
+      status: resDown.success ? "SUCCESS" : "FAILED",
+      rawCount: gapDowns.length,
+      newRecordsSaved: resDown.success ? gapDowns.length : 0,
+      clause: CHARTINK_CLAUSE_GAP_DOWN,
+      errorDetails: resDown.error || null,
+    }),
+  ]);
 
   await logScanExecution({
     scan_type: "GAP_UP_DOWN_FUTURES",
@@ -735,6 +761,53 @@ export async function run3CGapScan(options: {
       };
 
       await save3CCurrentSnapshot(currentSnapshot);
+
+      await Promise.allSettled([
+        recordScannerExecution({
+          trickNumber: 2,
+          scannerCategory: "15M_BULLISH",
+          scheduledTimeIST: lastScannedAtIST,
+          actualTimeIST: lastScannedAtIST,
+          status: m15UpStatus,
+          rawCount: m15Up.length,
+          newRecordsSaved: Math.max(0, mergedM15Up.length - (prevSnapshot?.m15Up?.length || 0)),
+          clause: trick2Scanners.bullish15m.clause,
+          errorDetails: m15UpError || null,
+        }),
+        recordScannerExecution({
+          trickNumber: 2,
+          scannerCategory: "15M_BEARISH",
+          scheduledTimeIST: lastScannedAtIST,
+          actualTimeIST: lastScannedAtIST,
+          status: m15DownStatus,
+          rawCount: m15Down.length,
+          newRecordsSaved: Math.max(0, mergedM15Down.length - (prevSnapshot?.m15Down?.length || 0)),
+          clause: trick2Scanners.bearish15m.clause,
+          errorDetails: m15DownError || null,
+        }),
+        recordScannerExecution({
+          trickNumber: 2,
+          scannerCategory: "1H_BULLISH",
+          scheduledTimeIST: lastScannedAtIST,
+          actualTimeIST: lastScannedAtIST,
+          status: h1UpStatus,
+          rawCount: h1Up.length,
+          newRecordsSaved: Math.max(0, mergedH1Up.length - (prevSnapshot?.h1Up?.length || 0)),
+          clause: trick2Scanners.bullish1h.clause,
+          errorDetails: h1UpError || null,
+        }),
+        recordScannerExecution({
+          trickNumber: 2,
+          scannerCategory: "1H_BEARISH",
+          scheduledTimeIST: lastScannedAtIST,
+          actualTimeIST: lastScannedAtIST,
+          status: h1DownStatus,
+          rawCount: h1Down.length,
+          newRecordsSaved: Math.max(0, mergedH1Down.length - (prevSnapshot?.h1Down?.length || 0)),
+          clause: trick2Scanners.bearish1h.clause,
+          errorDetails: h1DownError || null,
+        }),
+      ]);
 
       console.log(`\nTRICK 2 SCAN SUMMARY (${lastScannedAtIST})`);
       console.log(`15m Bullish: ${m15Up.length} (${m15UpStatus}) | 15m Bearish: ${m15Down.length} (${m15DownStatus})`);
