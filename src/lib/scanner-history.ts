@@ -16,9 +16,11 @@ export {
   formatIndianDate,
   isValidISODate,
   validateDateRange,
+  normalizeTrickFilter,
   dedupeAndSortHistoryRows,
   buildScannerHistoryWorkbook,
   type ScannerCategory,
+  type HistoryTrickFilter,
   type ScannerHistoryInput,
   type ScannerHistoryRow,
 } from "./scanner-history-helpers";
@@ -82,6 +84,7 @@ export async function initScannerHistoryTable(): Promise<void> {
         trick_number INTEGER NOT NULL,
         scanner_category VARCHAR(30) NOT NULL,
         timeframe VARCHAR(10) NOT NULL,
+        rsi_value DECIMAL,
         first_detected_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         first_detected_ist VARCHAR(30) NOT NULL,
         last_scanned_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -89,6 +92,9 @@ export async function initScannerHistoryTable(): Promise<void> {
         UNIQUE(trading_date, scanner_category, normalized_symbol)
       );
     `;
+    try {
+      await sql`ALTER TABLE scanner_detection_history ADD COLUMN IF NOT EXISTS rsi_value DECIMAL;`;
+    } catch (_) {}
     await sql`
       CREATE INDEX IF NOT EXISTS idx_scanner_hist_date_cat
       ON scanner_detection_history(trading_date, scanner_category, first_detected_at);
@@ -124,6 +130,7 @@ export async function saveScannerHistoryRecords(records: ScannerHistoryInput[]):
         trick_number: r.trickNumber,
         scanner_category: r.scannerCategory,
         timeframe: r.timeframe,
+        rsi_value: r.rsiValue ?? null,
         first_detected_at: nowIso,
         first_detected_ist: r.firstDetectedIST || defaultIST,
         last_scanned_at: nowIso,
@@ -144,17 +151,18 @@ export async function saveScannerHistoryRecords(records: ScannerHistoryInput[]):
       await sql`
         INSERT INTO scanner_detection_history (
           trading_date, company_name, normalized_symbol, trick_number,
-          scanner_category, timeframe, first_detected_at, first_detected_ist,
+          scanner_category, timeframe, rsi_value, first_detected_at, first_detected_ist,
           last_scanned_at, last_scanned_ist
         ) VALUES (
           ${row.trading_date}, ${row.company_name}, ${row.normalized_symbol}, ${row.trick_number},
-          ${row.scanner_category}, ${row.timeframe}, CURRENT_TIMESTAMP, ${row.first_detected_ist},
+          ${row.scanner_category}, ${row.timeframe}, ${row.rsi_value ?? null}, CURRENT_TIMESTAMP, ${row.first_detected_ist},
           CURRENT_TIMESTAMP, ${row.last_scanned_ist}
         )
         ON CONFLICT (trading_date, scanner_category, normalized_symbol)
         DO UPDATE SET
           last_scanned_at = CURRENT_TIMESTAMP,
-          last_scanned_ist = EXCLUDED.last_scanned_ist;
+          last_scanned_ist = EXCLUDED.last_scanned_ist,
+          rsi_value = COALESCE(EXCLUDED.rsi_value, scanner_detection_history.rsi_value);
       `;
       savedCount++;
     }
@@ -217,7 +225,7 @@ export async function queryScannerHistory(params: {
     const dbRows = await sql`
       SELECT
         trading_date, company_name, normalized_symbol, trick_number,
-        scanner_category, timeframe, first_detected_at, first_detected_ist,
+        scanner_category, timeframe, rsi_value, first_detected_at, first_detected_ist,
         last_scanned_at, last_scanned_ist
       FROM scanner_detection_history
       WHERE trading_date >= ${params.fromDate} AND trading_date <= ${params.toDate}
@@ -225,6 +233,7 @@ export async function queryScannerHistory(params: {
     `;
     rawRows = (dbRows as any[]).map((r) => ({
       ...r,
+      rsi_value: r.rsi_value != null ? Number(r.rsi_value) : null,
       first_detected_at: r.first_detected_at ? new Date(r.first_detected_at).toISOString() : "",
       last_scanned_at: r.last_scanned_at ? new Date(r.last_scanned_at).toISOString() : "",
     }));
@@ -246,6 +255,10 @@ export async function queryScannerHistory(params: {
     "15M_BEARISH": [],
     "1H_BULLISH": [],
     "1H_BEARISH": [],
+    "5M_RSI_60": [],
+    "15M_RSI_60": [],
+    "30M_RSI_60": [],
+    "1H_RSI_60": [],
   };
 
   for (const row of deduped) {

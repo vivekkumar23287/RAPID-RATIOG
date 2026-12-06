@@ -74,7 +74,7 @@ test("3. History deduplication preserves earliest detection and prevents same-da
   assert.equal(deduped[1].scanner_category, "1H_BULLISH");
 });
 
-test("4. Excel workbook contains all 6 scanner worksheets with formatted columns and 31+ day span", () => {
+test("4. Excel workbook contains all 10 scanner worksheets for All Tricks and filters by Trick 1/2/3", () => {
   const byCategory: Record<ScannerCategory, ScannerHistoryRow[]> = {
     GAP_UP: [
       {
@@ -120,21 +120,48 @@ test("4. Excel workbook contains all 6 scanner worksheets with formatted columns
     "15M_BEARISH": [],
     "1H_BULLISH": [],
     "1H_BEARISH": [],
+    "5M_RSI_60": [
+      {
+        trading_date: "2026-12-10",
+        company_name: "SBIN",
+        normalized_symbol: "SBIN",
+        trick_number: 3,
+        scanner_category: "5M_RSI_60",
+        timeframe: "5m",
+        rsi_value: 67.42,
+        first_detected_at: "2026-12-10T04:35:00.000Z",
+        first_detected_ist: "10:05 AM",
+        last_scanned_at: "2026-12-10T04:35:00.000Z",
+        last_scanned_ist: "10:05 AM",
+      },
+    ],
+    "15M_RSI_60": [],
+    "30M_RSI_60": [],
+    "1H_RSI_60": [],
   };
 
-  const buf = buildScannerHistoryWorkbook(byCategory);
-  const wb = xlsx.read(buf, { type: "buffer" });
+  const bufAll = buildScannerHistoryWorkbook(byCategory, "ALL");
+  const wbAll = xlsx.read(bufAll, { type: "buffer" });
 
+  assert.equal(wbAll.SheetNames.length, 10);
   assert.deepEqual(
-    wb.SheetNames,
+    wbAll.SheetNames,
     SCANNER_WORKSHEETS.map((s) => s.sheetName.slice(0, 31))
   );
 
-  const gapUpSheet = xlsx.utils.sheet_to_json<Record<string, string>>(wb.Sheets["Trick 1 — Gap Up"]);
+  const gapUpSheet = xlsx.utils.sheet_to_json<Record<string, string>>(wbAll.Sheets["Trick 1 — Gap Up"]);
   assert.equal(gapUpSheet.length, 2);
   assert.equal(gapUpSheet[0]["Trading Date"], "06-12-2026");
   assert.equal(gapUpSheet[0]["Company"], "RELIANCE");
   assert.equal(gapUpSheet[0]["NSE Symbol"], "RELIANCE");
   assert.equal(gapUpSheet[0]["First Detected"], "09:31 AM");
   assert.equal(gapUpSheet[1]["Trading Date"], "10-01-2027");
+
+  const rsi5mSheet = xlsx.utils.sheet_to_json<Record<string, string | number>>(wbAll.Sheets["Trick 3 — 5m RSI Above 60"]);
+  assert.equal(rsi5mSheet.length, 1);
+  assert.equal(rsi5mSheet[0]["NSE Symbol"], "SBIN");
+  assert.equal(rsi5mSheet[0]["RSI(23)"], 67.42);
+
+  const wbT3 = xlsx.read(buildScannerHistoryWorkbook(byCategory, "3"), { type: "buffer" });
+  assert.equal(wbT3.SheetNames.length, 4);
 });

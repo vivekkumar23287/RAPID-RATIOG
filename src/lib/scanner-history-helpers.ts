@@ -7,15 +7,22 @@ export type ScannerCategory =
   | "15M_BULLISH"
   | "15M_BEARISH"
   | "1H_BULLISH"
-  | "1H_BEARISH";
+  | "1H_BEARISH"
+  | "5M_RSI_60"
+  | "15M_RSI_60"
+  | "30M_RSI_60"
+  | "1H_RSI_60";
+
+export type HistoryTrickFilter = "ALL" | "1" | "2" | "3";
 
 export interface ScannerHistoryInput {
   tradingDate: string; // YYYY-MM-DD (IST)
   companyName: string;
   nseSymbol: string;
-  trickNumber: 1 | 2;
+  trickNumber: 1 | 2 | 3;
   scannerCategory: ScannerCategory;
-  timeframe: "15m" | "1h";
+  timeframe: "5m" | "15m" | "30m" | "1h";
+  rsiValue?: number | null;
   firstDetectedIST?: string;
   lastScannedIST?: string;
 }
@@ -27,6 +34,7 @@ export interface ScannerHistoryRow {
   trick_number: number;
   scanner_category: ScannerCategory;
   timeframe: string;
+  rsi_value?: number | null;
   first_detected_at: string;
   first_detected_ist: string;
   last_scanned_at: string;
@@ -36,15 +44,20 @@ export interface ScannerHistoryRow {
 export const SCANNER_WORKSHEETS: Array<{
   category: ScannerCategory;
   sheetName: string;
-  trickNumber: 1 | 2;
-  timeframe: "15m" | "1h";
+  scannerTypeLabel: string;
+  trickNumber: 1 | 2 | 3;
+  timeframe: "5m" | "15m" | "30m" | "1h";
 }> = [
-  { category: "GAP_UP", sheetName: "Trick 1 — Gap Up", trickNumber: 1, timeframe: "15m" },
-  { category: "GAP_DOWN", sheetName: "Trick 1 — Gap Down", trickNumber: 1, timeframe: "15m" },
-  { category: "15M_BULLISH", sheetName: "Trick 2 — 15m Bullish", trickNumber: 2, timeframe: "15m" },
-  { category: "15M_BEARISH", sheetName: "Trick 2 — 15m Bearish", trickNumber: 2, timeframe: "15m" },
-  { category: "1H_BULLISH", sheetName: "Trick 2 — 1h Bullish", trickNumber: 2, timeframe: "1h" },
-  { category: "1H_BEARISH", sheetName: "Trick 2 — 1h Bearish", trickNumber: 2, timeframe: "1h" },
+  { category: "GAP_UP", sheetName: "Trick 1 — Gap Up", scannerTypeLabel: "Gap Up", trickNumber: 1, timeframe: "15m" },
+  { category: "GAP_DOWN", sheetName: "Trick 1 — Gap Down", scannerTypeLabel: "Gap Down", trickNumber: 1, timeframe: "15m" },
+  { category: "15M_BULLISH", sheetName: "Trick 2 — 15m Bullish", scannerTypeLabel: "15m Bullish", trickNumber: 2, timeframe: "15m" },
+  { category: "15M_BEARISH", sheetName: "Trick 2 — 15m Bearish", scannerTypeLabel: "15m Bearish", trickNumber: 2, timeframe: "15m" },
+  { category: "1H_BULLISH", sheetName: "Trick 2 — 1h Bullish", scannerTypeLabel: "1h Bullish", trickNumber: 2, timeframe: "1h" },
+  { category: "1H_BEARISH", sheetName: "Trick 2 — 1h Bearish", scannerTypeLabel: "1h Bearish", trickNumber: 2, timeframe: "1h" },
+  { category: "5M_RSI_60", sheetName: "Trick 3 — 5m RSI Above 60", scannerTypeLabel: "5m RSI Above 60", trickNumber: 3, timeframe: "5m" },
+  { category: "15M_RSI_60", sheetName: "Trick 3 — 15m RSI Above 60", scannerTypeLabel: "15m RSI Above 60", trickNumber: 3, timeframe: "15m" },
+  { category: "30M_RSI_60", sheetName: "Trick 3 — 30m RSI Above 60", scannerTypeLabel: "30m RSI Above 60", trickNumber: 3, timeframe: "30m" },
+  { category: "1H_RSI_60", sheetName: "Trick 3 — 1h RSI Above 60", scannerTypeLabel: "1h RSI Above 60", trickNumber: 3, timeframe: "1h" },
 ];
 
 export function formatISTTime12h(date: Date = new Date()): string {
@@ -91,6 +104,12 @@ export function validateDateRange(
   return { valid: true, fromDate: from, toDate: to };
 }
 
+export function normalizeTrickFilter(raw: string | null | undefined): HistoryTrickFilter {
+  const val = String(raw || "ALL").trim().toUpperCase();
+  if (val === "1" || val === "2" || val === "3") return val;
+  return "ALL";
+}
+
 export function dedupeAndSortHistoryRows(rows: ScannerHistoryRow[]): ScannerHistoryRow[] {
   const seen = new Set<string>();
   const sorted = [...rows].sort((a, b) => {
@@ -111,25 +130,48 @@ export function dedupeAndSortHistoryRows(rows: ScannerHistoryRow[]): ScannerHist
 }
 
 export function buildScannerHistoryWorkbook(
-  byCategory: Record<ScannerCategory, ScannerHistoryRow[]>
+  byCategory: Record<ScannerCategory, ScannerHistoryRow[]>,
+  trickFilter: HistoryTrickFilter = "ALL"
 ): Buffer {
   const wb = xlsx.utils.book_new();
+  const sheets = SCANNER_WORKSHEETS.filter(
+    (wsDef) => trickFilter === "ALL" || String(wsDef.trickNumber) === trickFilter
+  );
 
-  for (const wsDef of SCANNER_WORKSHEETS) {
+  for (const wsDef of sheets) {
     const items = dedupeAndSortHistoryRows(byCategory[wsDef.category] || []);
-    const sheetRows = items.map((item) => ({
-      "Trading Date": formatIndianDate(item.trading_date),
-      Company: item.company_name,
-      "NSE Symbol": item.normalized_symbol,
-      "First Detected": item.first_detected_ist,
-    }));
+    const isTrick3 = wsDef.trickNumber === 3;
+
+    const sheetRows = items.map((item) => {
+      const base: Record<string, string | number> = {
+        "Trading Date": formatIndianDate(item.trading_date),
+        Company: item.company_name,
+        "NSE Symbol": item.normalized_symbol,
+        "Scanner Type": wsDef.scannerTypeLabel,
+        Timeframe: wsDef.timeframe,
+        "First Detected": item.first_detected_ist,
+      };
+      if (isTrick3) {
+        base["RSI(23)"] =
+          item.rsi_value != null && Number.isFinite(Number(item.rsi_value))
+            ? Number(Number(item.rsi_value).toFixed(2))
+            : "—";
+      }
+      return base;
+    });
+
+    const headers = isTrick3
+      ? ["Trading Date", "Company", "NSE Symbol", "Scanner Type", "Timeframe", "First Detected", "RSI(23)"]
+      : ["Trading Date", "Company", "NSE Symbol", "Scanner Type", "Timeframe", "First Detected"];
 
     const ws =
       sheetRows.length > 0
         ? xlsx.utils.json_to_sheet(sheetRows)
-        : xlsx.utils.aoa_to_sheet([["Trading Date", "Company", "NSE Symbol", "First Detected"]]);
+        : xlsx.utils.aoa_to_sheet([headers]);
 
-    ws["!cols"] = [{ wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 16 }];
+    ws["!cols"] = isTrick3
+      ? [{ wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 10 }]
+      : [{ wch: 14 }, { wch: 28 }, { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 16 }];
     xlsx.utils.book_append_sheet(wb, ws, wsDef.sheetName.slice(0, 31));
   }
 

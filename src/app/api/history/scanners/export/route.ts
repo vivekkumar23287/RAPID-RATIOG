@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import {
   buildScannerHistoryWorkbook,
   formatIndianDate,
+  normalizeTrickFilter,
   queryScannerHistory,
   validateDateRange,
 } from "@/lib/scanner-history";
@@ -21,13 +22,19 @@ export async function GET(req: NextRequest) {
     if (!check.valid) {
       return NextResponse.json({ success: false, error: check.error }, { status: 400 });
     }
+    const trickFilter = normalizeTrickFilter(searchParams.get("trick"));
 
     const { rows, byCategory } = await queryScannerHistory({
       fromDate: check.fromDate,
       toDate: check.toDate,
     });
 
-    if (rows.length === 0) {
+    const filteredRows =
+      trickFilter === "ALL"
+        ? rows
+        : rows.filter((r) => String(r.trick_number) === trickFilter);
+
+    if (filteredRows.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -38,8 +45,9 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const buffer = buildScannerHistoryWorkbook(byCategory);
-    const fileName = `Scanner_History_${formatIndianDate(check.fromDate)}_to_${formatIndianDate(check.toDate)}.xlsx`;
+    const buffer = buildScannerHistoryWorkbook(byCategory, trickFilter);
+    const trickSuffix = trickFilter === "ALL" ? "All_Tricks" : `Trick_${trickFilter}`;
+    const fileName = `Scanner_History_${trickSuffix}_${formatIndianDate(check.fromDate)}_to_${formatIndianDate(check.toDate)}.xlsx`;
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,

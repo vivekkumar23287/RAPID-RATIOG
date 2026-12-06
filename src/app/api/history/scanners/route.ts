@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import {
   getScannerHistoryDateBounds,
+  normalizeTrickFilter,
   queryScannerHistory,
   validateDateRange,
 } from "@/lib/scanner-history";
@@ -42,18 +43,24 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const trickFilter = normalizeTrickFilter(searchParams.get("trick"));
     const result = await queryScannerHistory({
       fromDate: check.fromDate,
       toDate: check.toDate,
     });
+    const filteredRows =
+      trickFilter === "ALL"
+        ? result.rows
+        : result.rows.filter((r) => String(r.trick_number) === trickFilter);
 
     return NextResponse.json({
       success: true,
       fromDate: check.fromDate,
       toDate: check.toDate,
+      trick: trickFilter,
       earliestDate: bounds.earliestDate,
       latestDate: bounds.latestDate,
-      totalRecords: result.rows.length,
+      totalRecords: filteredRows.length,
       counts: {
         gapUp: result.byCategory.GAP_UP.length,
         gapDown: result.byCategory.GAP_DOWN.length,
@@ -61,8 +68,12 @@ export async function GET(req: NextRequest) {
         m15Bearish: result.byCategory["15M_BEARISH"].length,
         h1Bullish: result.byCategory["1H_BULLISH"].length,
         h1Bearish: result.byCategory["1H_BEARISH"].length,
+        rsi5m: result.byCategory["5M_RSI_60"].length,
+        rsi15m: result.byCategory["15M_RSI_60"].length,
+        rsi30m: result.byCategory["30M_RSI_60"].length,
+        rsi1h: result.byCategory["1H_RSI_60"].length,
       },
-      data: result.rows,
+      data: filteredRows,
     });
   } catch (error: any) {
     console.error("[API] /api/history/scanners error:", error);

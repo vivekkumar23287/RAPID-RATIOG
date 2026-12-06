@@ -5,6 +5,12 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { ArrowClockwise, DownloadSimple } from "@phosphor-icons/react";
 import { prioritizeCommonStocks } from "@/lib/trick2-common";
+import {
+  buildTrick3TimeframeCounts,
+  prioritizeTrick3CommonStocks,
+  type Trick3ScannerMeta,
+  type Trick3TimeframeId,
+} from "@/lib/trick3-rsi-helpers";
 
 interface CompanyItem {
   company_name: string;
@@ -37,9 +43,24 @@ export default function NewTrickPage() {
   const [nextExpectedScanIST, setNextExpectedScanIST] = useState<string>("");
   const [missedScanWarning, setMissedScanWarning] = useState<string | null>(null);
 
+  // Trick 3: Multi-Timeframe RSI(23) > 60
+  const [t3Rsi5m, setT3Rsi5m] = useState<CompanyItem[]>([]);
+  const [t3Rsi15m, setT3Rsi15m] = useState<CompanyItem[]>([]);
+  const [t3Rsi30m, setT3Rsi30m] = useState<CompanyItem[]>([]);
+  const [t3Rsi1h, setT3Rsi1h] = useState<CompanyItem[]>([]);
+  const [t3LastScannedAt, setT3LastScannedAt] = useState<string | null>(null);
+  const [t3Meta, setT3Meta] = useState<Record<Trick3TimeframeId, Trick3ScannerMeta>>({
+    rsi5m: { status: "PENDING" },
+    rsi15m: { status: "PENDING" },
+    rsi30m: { status: "PENDING" },
+    rsi1h: { status: "PENDING" },
+  });
+  const [t3Pending, setT3Pending] = useState<boolean>(true);
+
   // Historical Export state
   const [historyFromDate, setHistoryFromDate] = useState<string>("");
   const [historyToDate, setHistoryToDate] = useState<string>("");
+  const [historyTrickFilter, setHistoryTrickFilter] = useState<"ALL" | "1" | "2" | "3">("ALL");
   const [historyEarliestDate, setHistoryEarliestDate] = useState<string | null>(null);
   const [historyLatestDate, setHistoryLatestDate] = useState<string | null>(null);
   const [downloadingExcel, setDownloadingExcel] = useState<boolean>(false);
@@ -85,7 +106,7 @@ export default function NewTrickPage() {
     setHistoryExportMsg("");
     setHistoryExportIsError(false);
     try {
-      const url = `/api/history/scanners/export?from=${encodeURIComponent(historyFromDate)}&to=${encodeURIComponent(historyToDate)}`;
+      const url = `/api/history/scanners/export?from=${encodeURIComponent(historyFromDate)}&to=${encodeURIComponent(historyToDate)}&trick=${encodeURIComponent(historyTrickFilter)}`;
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) {
         let errText = "No saved scanner records found for the selected date range.";
@@ -101,7 +122,8 @@ export default function NewTrickPage() {
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = downloadUrl;
-      a.download = `Scanner_History_${formatDDMMYYYY(historyFromDate)}_to_${formatDDMMYYYY(historyToDate)}.xlsx`;
+      const trickLabel = historyTrickFilter === "ALL" ? "All_Tricks" : `Trick_${historyTrickFilter}`;
+      a.download = `Scanner_History_${trickLabel}_${formatDDMMYYYY(historyFromDate)}_to_${formatDDMMYYYY(historyToDate)}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -207,6 +229,41 @@ export default function NewTrickPage() {
     return () => clearInterval(interval);
   }, [loadInitialData]);
 
+  const applyTrick3Response = useCallback((data: any) => {
+    if (!data) return;
+    if (Array.isArray(data.rsi5m)) setT3Rsi5m(dedupeItems(data.rsi5m));
+    if (Array.isArray(data.rsi15m)) setT3Rsi15m(dedupeItems(data.rsi15m));
+    if (Array.isArray(data.rsi30m)) setT3Rsi30m(dedupeItems(data.rsi30m));
+    if (Array.isArray(data.rsi1h)) setT3Rsi1h(dedupeItems(data.rsi1h));
+    if (data.lastScannedAtIST) setT3LastScannedAt(data.lastScannedAtIST);
+    if (data.scannerMeta) setT3Meta(data.scannerMeta);
+    setT3Pending(false);
+  }, []);
+
+  const loadTrick3Data = useCallback(async (forcePost: boolean = false) => {
+    try {
+      const res = await fetch("/api/new-trick/trick3", {
+        method: forcePost ? "POST" : "GET",
+        cache: "no-store",
+      });
+      const data = await res.json();
+      applyTrick3Response(data);
+    } catch {
+      setT3Pending(false);
+    }
+  }, [applyTrick3Response]);
+
+  // Initial Trick 3 load + automatic 5-minute refresh without reloading the page
+  useEffect(() => {
+    loadTrick3Data(false);
+    const t3Interval = setInterval(() => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        loadTrick3Data(true);
+      }
+    }, 5 * 60 * 1000);
+    return () => clearInterval(t3Interval);
+  }, [loadTrick3Data]);
+
   // Smart refresh handler: checks Trick 1 first, then refreshes outdated Trick 2 scanners
   const handleRefresh = async () => {
     if (refreshing) return;
@@ -219,10 +276,13 @@ export default function NewTrickPage() {
     }, 450);
 
     try {
-      const res = await fetch("/api/new-trick/refresh", {
-        method: "POST",
-        cache: "no-store",
-      });
+      const [res] = await Promise.all([
+        fetch("/api/new-trick/refresh", {
+          method: "POST",
+          cache: "no-store",
+        }),
+        loadTrick3Data(true),
+      ]);
       clearTimeout(stepTimer);
       const data = await res.json();
 
@@ -293,10 +353,22 @@ export default function NewTrickPage() {
   const sortedM15Down = prioritizeCommonStocks(m15Down, h1Down, bearish15mFresh && bearish1hFresh);
   const sortedH1Down = prioritizeCommonStocks(h1Down, m15Down, bearish15mFresh && bearish1hFresh);
 
+  // Trick 3: compute common timeframe counts (2/4, 3/4, 4/4) and sort
+  const t3Counts = buildTrick3TimeframeCounts({
+    rsi5m: t3Rsi5m,
+    rsi15m: t3Rsi15m,
+    rsi30m: t3Rsi30m,
+    rsi1h: t3Rsi1h,
+  });
+  const sortedT3Rsi5m = prioritizeTrick3CommonStocks(t3Rsi5m, t3Counts);
+  const sortedT3Rsi15m = prioritizeTrick3CommonStocks(t3Rsi15m, t3Counts);
+  const sortedT3Rsi30m = prioritizeTrick3CommonStocks(t3Rsi30m, t3Counts);
+  const sortedT3Rsi1h = prioritizeTrick3CommonStocks(t3Rsi1h, t3Counts);
+
   // Reusable compact table component styled with the Tricks page white theme
   const renderTableSection = (
     title: string,
-    items: Array<CompanyItem & { isCommon?: boolean }>,
+    items: Array<CompanyItem & { isCommon?: boolean; timeframeCount?: number }>,
     accentColor: string,
     badgeBg: string,
     isPending: boolean = false,
@@ -472,16 +544,33 @@ export default function NewTrickPage() {
                   {item.company_name}
                 </span>
 
-                {/* Right: NSE Symbol / Code */}
+                {/* Right: NSE Symbol / Code + optional Trick 3 timeframe count pill */}
                 <span
                   style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
                     fontSize: "12px",
                     fontWeight: 700,
                     color: rowSymbolColor,
                     textAlign: "right",
                   }}
                 >
-                  {item.nse_symbol}
+                  {item.timeframeCount && item.timeframeCount >= 2 && (
+                    <span
+                      style={{
+                        fontSize: "10px",
+                        fontWeight: 800,
+                        padding: "1px 6px",
+                        borderRadius: "8px",
+                        background: "#16A34A",
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {item.timeframeCount}/4
+                    </span>
+                  )}
+                  <span>{item.nse_symbol}</span>
                 </span>
               </Link>
             );
@@ -719,6 +808,61 @@ export default function NewTrickPage() {
           </div>
         </div>
 
+        {/* ═══════════════════════════════════════════════════════════════════ */}
+        {/* STRATEGY 3: TRICK 3 — RSI(23) > 60 MULTI-TIMEFRAME */}
+        {/* ═══════════════════════════════════════════════════════════════════ */}
+        <div style={{ marginBottom: "28px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
+            <h2 style={{ fontSize: "16px", fontWeight: 800, color: "#0F2044", margin: 0 }}>
+              Trick 3 — RSI(23) Above 60
+            </h2>
+            <span style={{ fontSize: "11.5px", fontWeight: 600, color: "#64748B" }}>
+              Auto-refreshes every 5 min{t3LastScannedAt ? ` • Last refreshed: ${t3LastScannedAt}` : ""}
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
+              gap: "20px",
+            }}
+          >
+            {renderTableSection(
+              "5-Minute RSI Above 60",
+              sortedT3Rsi5m,
+              "#10B981",
+              "rgba(16,185,129,0.08)",
+              t3Pending && sortedT3Rsi5m.length === 0,
+              { ...t3Meta.rsi5m, scannerType: "bullish" }
+            )}
+            {renderTableSection(
+              "15-Minute RSI Above 60",
+              sortedT3Rsi15m,
+              "#10B981",
+              "rgba(16,185,129,0.08)",
+              t3Pending && sortedT3Rsi15m.length === 0,
+              { ...t3Meta.rsi15m, scannerType: "bullish" }
+            )}
+            {renderTableSection(
+              "30-Minute RSI Above 60",
+              sortedT3Rsi30m,
+              "#10B981",
+              "rgba(16,185,129,0.08)",
+              t3Pending && sortedT3Rsi30m.length === 0,
+              { ...t3Meta.rsi30m, scannerType: "bullish" }
+            )}
+            {renderTableSection(
+              "1-Hour RSI Above 60",
+              sortedT3Rsi1h,
+              "#10B981",
+              "rgba(16,185,129,0.08)",
+              t3Pending && sortedT3Rsi1h.length === 0,
+              { ...t3Meta.rsi1h, scannerType: "bullish" }
+            )}
+          </div>
+        </div>
+
         {/* Download Scanner History Section */}
         <div
           style={{
@@ -762,8 +906,8 @@ export default function NewTrickPage() {
                 }}
               >
                 {historyEarliestDate && historyLatestDate
-                  ? `Available saved history: ${formatDDMMYYYY(historyEarliestDate)} to ${formatDDMMYYYY(historyLatestDate)} (Trick 1 & Trick 2)`
-                  : "Saved Trick 1 & Trick 2 detections are stored automatically for 31+ calendar days."}
+                  ? `Available saved history: ${formatDDMMYYYY(historyEarliestDate)} to ${formatDDMMYYYY(historyLatestDate)} (Trick 1, Trick 2 & Trick 3)`
+                  : "Saved Trick 1, Trick 2 & Trick 3 detections are stored automatically for 31+ calendar days."}
               </p>
             </div>
 
@@ -821,6 +965,32 @@ export default function NewTrickPage() {
                     fontFamily: "Satoshi, sans-serif",
                   }}
                 />
+              </label>
+
+              <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: "#475569", fontFamily: "Satoshi, sans-serif" }}>
+                <span>Trick</span>
+                <select
+                  value={historyTrickFilter}
+                  onChange={(e) => {
+                    setHistoryTrickFilter(e.target.value as "ALL" | "1" | "2" | "3");
+                    setHistoryExportMsg("");
+                  }}
+                  style={{
+                    padding: "7px 10px",
+                    borderRadius: "8px",
+                    border: "1px solid #CBD5E1",
+                    background: "#F8FAFC",
+                    color: "#0F2044",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    fontFamily: "Satoshi, sans-serif",
+                  }}
+                >
+                  <option value="ALL">All Tricks</option>
+                  <option value="1">Trick 1</option>
+                  <option value="2">Trick 2</option>
+                  <option value="3">Trick 3</option>
+                </select>
               </label>
 
               <button
