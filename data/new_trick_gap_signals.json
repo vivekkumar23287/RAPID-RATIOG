@@ -1,5 +1,71 @@
 [
   {
+    "company_name": "Interglobe Aviation Limited",
+    "nse_symbol": "INDIGO",
+    "signal_type": "GAP_UP",
+    "trading_date": "2026-12-04",
+    "candle_time": "09:15 - 09:30 AM",
+    "status": "CONFIRMED",
+    "data_source": "Chartink Futures",
+    "price": 5550.5,
+    "change_percent": 0.94
+  },
+  {
+    "company_name": "Hindustan Petroleum Corporation Limited",
+    "nse_symbol": "HINDPETRO",
+    "signal_type": "GAP_UP",
+    "trading_date": "2026-12-04",
+    "candle_time": "09:15 - 09:30 AM",
+    "status": "CONFIRMED",
+    "data_source": "Chartink Futures",
+    "price": 377.35,
+    "change_percent": 0.91
+  },
+  {
+    "company_name": "GE Vernova T&D India Ltd",
+    "nse_symbol": "GVT&D",
+    "signal_type": "GAP_DOWN",
+    "trading_date": "2026-12-04",
+    "candle_time": "09:15 - 09:30 AM",
+    "status": "CONFIRMED",
+    "data_source": "Chartink Futures",
+    "price": 4243.5,
+    "change_percent": -3.45
+  },
+  {
+    "company_name": "Godrej Properties Limited",
+    "nse_symbol": "GODREJPROP",
+    "signal_type": "GAP_DOWN",
+    "trading_date": "2026-12-04",
+    "candle_time": "09:15 - 09:30 AM",
+    "status": "CONFIRMED",
+    "data_source": "Chartink Futures",
+    "price": 1827.1,
+    "change_percent": -1.53
+  },
+  {
+    "company_name": "Prestige Estates Projects Limited",
+    "nse_symbol": "PRESTIGE",
+    "signal_type": "GAP_DOWN",
+    "trading_date": "2026-12-04",
+    "candle_time": "09:15 - 09:30 AM",
+    "status": "CONFIRMED",
+    "data_source": "Chartink Futures",
+    "price": 1790.3,
+    "change_percent": 0.86
+  },
+  {
+    "company_name": "Max Financial Services Limited",
+    "nse_symbol": "MFSL",
+    "signal_type": "GAP_DOWN",
+    "trading_date": "2026-12-04",
+    "candle_time": "09:15 - 09:30 AM",
+    "status": "CONFIRMED",
+    "data_source": "Chartink Futures",
+    "price": 1384.9,
+    "change_percent": 0.95
+  },
+  {
     "company_name": "Titan Company Limited",
     "nse_symbol": "TITAN",
     "signal_type": "GAP_UP",

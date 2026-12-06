@@ -1,0 +1,1095 @@
+{
+  "updatedAt": 1796365629484,
+  "symbols": [
+    {
+      "nse_symbol": "BOSCHLTD",
+      "company_name": "Bosch Limited",
+      "yahoo_symbol": "BOSCHLTD.NS"
+    },
+    {
+      "nse_symbol": "POWERINDIA",
+      "company_name": "Hitachi Energy India Ltd",
+      "yahoo_symbol": "POWERINDIA.NS"
+    },
+    {
+      "nse_symbol": "PAGEIND",
+      "company_name": "Page Industries Limited",
+      "yahoo_symbol": "PAGEIND.NS"
+    },
+    {
+      "nse_symbol": "SHREECEM",
+      "company_name": "Shree Cements Limited",
+      "yahoo_symbol": "SHREECEM.NS"
+    },
+    {
+      "nse_symbol": "FORCEMOT",
+      "company_name": "Force Motors Ltd",
+      "yahoo_symbol": "FORCEMOT.NS"
+    },
+    {
+      "nse_symbol": "SOLARINDS",
+      "company_name": "Solar Industries India Limited",
+      "yahoo_symbol": "SOLARINDS.NS"
+    },
+    {
+      "nse_symbol": "MARUTI",
+      "company_name": "Maruti Suzuki India Limited",
+      "yahoo_symbol": "MARUTI.NS"
+    },
+    {
+      "nse_symbol": "DIVISLAB",
+      "company_name": "Divi's Laboratories Limited",
+      "yahoo_symbol": "DIVISLAB.NS"
+    },
+    {
+      "nse_symbol": "DIXON",
+      "company_name": "Dixon Technologies Ltd",
+      "yahoo_symbol": "DIXON.NS"
+    },
+    {
+      "nse_symbol": "ULTRACEMCO",
+      "company_name": "Ultratech Cement Limited",
+      "yahoo_symbol": "ULTRACEMCO.NS"
+    },
+    {
+      "nse_symbol": "NAVINFLUOR",
+      "company_name": "Navin Fluorine International Limited",
+      "yahoo_symbol": "NAVINFLUOR.NS"
+    },
+    {
+      "nse_symbol": "BAJAJ-AUTO",
+      "company_name": "Bajaj Auto Limited",
+      "yahoo_symbol": "BAJAJ-AUTO.NS"
+    },
+    {
+      "nse_symbol": "OFSS",
+      "company_name": "Oracle Financial Services Software Limited",
+      "yahoo_symbol": "OFSS.NS"
+    },
+    {
+      "nse_symbol": "APOLLOHOSP",
+      "company_name": "Apollo Hospitals Enterprise Limited",
+      "yahoo_symbol": "APOLLOHOSP.NS"
+    },
+    {
+      "nse_symbol": "EICHERMOT",
+      "company_name": "Eicher Motors Limited",
+      "yahoo_symbol": "EICHERMOT.NS"
+    },
+    {
+      "nse_symbol": "ABB",
+      "company_name": "Abb India Limited",
+      "yahoo_symbol": "ABB.NS"
+    },
+    {
+      "nse_symbol": "POLYCAB",
+      "company_name": "Polycab India Ltd",
+      "yahoo_symbol": "POLYCAB.NS"
+    },
+    {
+      "nse_symbol": "AMBER",
+      "company_name": "Amber Enterprises India Ltd",
+      "yahoo_symbol": "AMBER.NS"
+    },
+    {
+      "nse_symbol": "PERSISTENT",
+      "company_name": "Persistent Systems Limited",
+      "yahoo_symbol": "PERSISTENT.NS"
+    },
+    {
+      "nse_symbol": "INDIGO",
+      "company_name": "Interglobe Aviation Limited",
+      "yahoo_symbol": "INDIGO.NS"
+    },
+    {
+      "nse_symbol": "HAL",
+      "company_name": "Hindustan Aeronautics Ltd",
+      "yahoo_symbol": "HAL.NS"
+    },
+    {
+      "nse_symbol": "HEROMOTOCO",
+      "company_name": "Hero Motocorp Limited",
+      "yahoo_symbol": "HEROMOTOCO.NS"
+    },
+    {
+      "nse_symbol": "ALKEM",
+      "company_name": "Alkem Laboratories Limited",
+      "yahoo_symbol": "ALKEM.NS"
+    },
+    {
+      "nse_symbol": "TORNTPHARM",
+      "company_name": "Torrent Pharmaceuticals Limited",
+      "yahoo_symbol": "TORNTPHARM.NS"
+    },
+    {
+      "nse_symbol": "BRITANNIA",
+      "company_name": "Britannia Industries Limited",
+      "yahoo_symbol": "BRITANNIA.NS"
+    },
+    {
+      "nse_symbol": "TITAN",
+      "company_name": "Titan Company Limited",
+      "yahoo_symbol": "TITAN.NS"
+    },
+    {
+      "nse_symbol": "RADICO",
+      "company_name": "Radico Khaitan Limited",
+      "yahoo_symbol": "RADICO.NS"
+    },
+    {
+      "nse_symbol": "DATAPATTNS",
+      "company_name": "Data Patterns (India) Ltd",
+      "yahoo_symbol": "DATAPATTNS.NS"
+    },
+    {
+      "nse_symbol": "TVSMOTOR",
+      "company_name": "Tvs Motor Company Limited",
+      "yahoo_symbol": "TVSMOTOR.NS"
+    },
+    {
+      "nse_symbol": "CUMMINSIND",
+      "company_name": "Cummins India Limited",
+      "yahoo_symbol": "CUMMINSIND.NS"
+    },
+    {
+      "nse_symbol": "GVT&D",
+      "company_name": "GE Vernova T&D India Ltd",
+      "yahoo_symbol": "GVT&D.NS"
+    },
+    {
+      "nse_symbol": "LTM",
+      "company_name": "LTIMindtree Ltd",
+      "yahoo_symbol": "LTM.NS"
+    },
+    {
+      "nse_symbol": "LT",
+      "company_name": "Larsen & Toubro Limited",
+      "yahoo_symbol": "LT.NS"
+    },
+    {
+      "nse_symbol": "MCX",
+      "company_name": "Multi Commodity Exchange Of India Limited",
+      "yahoo_symbol": "MCX.NS"
+    },
+    {
+      "nse_symbol": "BSE",
+      "company_name": "BSE (Bombay stock exchange) Ltd",
+      "yahoo_symbol": "BSE.NS"
+    },
+    {
+      "nse_symbol": "TATAELXSI",
+      "company_name": "Tata Elxsi Limited",
+      "yahoo_symbol": "TATAELXSI.NS"
+    },
+    {
+      "nse_symbol": "KEI",
+      "company_name": "Kei Industries Limited",
+      "yahoo_symbol": "KEI.NS"
+    },
+    {
+      "nse_symbol": "SIEMENS",
+      "company_name": "Siemens Limited",
+      "yahoo_symbol": "SIEMENS.NS"
+    },
+    {
+      "nse_symbol": "DMART",
+      "company_name": "Avenue Supermarts Ltd",
+      "yahoo_symbol": "DMART.NS"
+    },
+    {
+      "nse_symbol": "M&M",
+      "company_name": "Mahindra & Mahindra Limited",
+      "yahoo_symbol": "M&M.NS"
+    },
+    {
+      "nse_symbol": "TRENT",
+      "company_name": "Trent Limited",
+      "yahoo_symbol": "TRENT.NS"
+    },
+    {
+      "nse_symbol": "ENRIN",
+      "company_name": "Siemens Energy India Ltd",
+      "yahoo_symbol": "ENRIN.NS"
+    },
+    {
+      "nse_symbol": "SUPREMEIND",
+      "company_name": "Supreme Industries Limited",
+      "yahoo_symbol": "SUPREMEIND.NS"
+    },
+    {
+      "nse_symbol": "GRASIM",
+      "company_name": "Grasim Industries Limited",
+      "yahoo_symbol": "GRASIM.NS"
+    },
+    {
+      "nse_symbol": "GLENMARK",
+      "company_name": "Glenmark Pharmaceuticals Limited",
+      "yahoo_symbol": "GLENMARK.NS"
+    },
+    {
+      "nse_symbol": "KAYNES",
+      "company_name": "Kaynes Technology India Ltd",
+      "yahoo_symbol": "KAYNES.NS"
+    },
+    {
+      "nse_symbol": "MANKIND",
+      "company_name": "Mankind Pharma Ltd",
+      "yahoo_symbol": "MANKIND.NS"
+    },
+    {
+      "nse_symbol": "SRF",
+      "company_name": "Srf Limited",
+      "yahoo_symbol": "SRF.NS"
+    },
+    {
+      "nse_symbol": "ADANIENT",
+      "company_name": "Adani Enterprises Limited",
+      "yahoo_symbol": "ADANIENT.NS"
+    },
+    {
+      "nse_symbol": "HDFCAMC",
+      "company_name": "HDFC Asset Management Company Ltd",
+      "yahoo_symbol": "HDFCAMC.NS"
+    },
+    {
+      "nse_symbol": "ASIANPAINT",
+      "company_name": "Asian Paints Limited",
+      "yahoo_symbol": "ASIANPAINT.NS"
+    },
+    {
+      "nse_symbol": "LAURUSLABS",
+      "company_name": "Laurus Labs Limited",
+      "yahoo_symbol": "LAURUSLABS.NS"
+    },
+    {
+      "nse_symbol": "TCS",
+      "company_name": "Tata Consultancy Services Limited",
+      "yahoo_symbol": "TCS.NS"
+    },
+    {
+      "nse_symbol": "MUTHOOTFIN",
+      "company_name": "Muthoot Finance Limited",
+      "yahoo_symbol": "MUTHOOTFIN.NS"
+    },
+    {
+      "nse_symbol": "ANANDRATHI",
+      "company_name": "Anand Rathi Wealth Ltd",
+      "yahoo_symbol": "ANANDRATHI.NS"
+    },
+    {
+      "nse_symbol": "MPHASIS",
+      "company_name": "Mphasis Limited",
+      "yahoo_symbol": "MPHASIS.NS"
+    },
+    {
+      "nse_symbol": "WAAREEENER",
+      "company_name": "Waaree Energies Ltd",
+      "yahoo_symbol": "WAAREEENER.NS"
+    },
+    {
+      "nse_symbol": "TIINDIA",
+      "company_name": "Tube Investments of India Ltd",
+      "yahoo_symbol": "TIINDIA.NS"
+    },
+    {
+      "nse_symbol": "PHOENIXLTD",
+      "company_name": "The Phoenix Mills Limited",
+      "yahoo_symbol": "PHOENIXLTD.NS"
+    },
+    {
+      "nse_symbol": "HINDUNILVR",
+      "company_name": "Hindustan Unilever Limited",
+      "yahoo_symbol": "HINDUNILVR.NS"
+    },
+    {
+      "nse_symbol": "LUPIN",
+      "company_name": "Lupin Limited",
+      "yahoo_symbol": "LUPIN.NS"
+    },
+    {
+      "nse_symbol": "COFORGE",
+      "company_name": "Coforge (Niit Tech) Ltd",
+      "yahoo_symbol": "COFORGE.NS"
+    },
+    {
+      "nse_symbol": "BHARTIARTL",
+      "company_name": "Bharti Airtel Limited",
+      "yahoo_symbol": "BHARTIARTL.NS"
+    },
+    {
+      "nse_symbol": "COROMANDEL",
+      "company_name": "Coromandel International Limited",
+      "yahoo_symbol": "COROMANDEL.NS"
+    },
+    {
+      "nse_symbol": "ATHERENERG",
+      "company_name": "Ather Energy Ltd",
+      "yahoo_symbol": "ATHERENERG.NS"
+    },
+    {
+      "nse_symbol": "MAZDOCK",
+      "company_name": "Mazagon Dock Shipbuilders Ltd",
+      "yahoo_symbol": "MAZDOCK.NS"
+    },
+    {
+      "nse_symbol": "OBEROIRLTY",
+      "company_name": "Oberoi Realty Limited",
+      "yahoo_symbol": "OBEROIRLTY.NS"
+    },
+    {
+      "nse_symbol": "ADANIPORTS",
+      "company_name": "Adani Ports And Special Economic Zone Limited",
+      "yahoo_symbol": "ADANIPORTS.NS"
+    },
+    {
+      "nse_symbol": "HYUNDAI",
+      "company_name": "Hyundai Motor India Ltd",
+      "yahoo_symbol": "HYUNDAI.NS"
+    },
+    {
+      "nse_symbol": "SUNPHARMA",
+      "company_name": "Sun Pharmaceuticals Industries Limited",
+      "yahoo_symbol": "SUNPHARMA.NS"
+    },
+    {
+      "nse_symbol": "AUROPHARMA",
+      "company_name": "Aurobindo Pharma Limited",
+      "yahoo_symbol": "AUROPHARMA.NS"
+    },
+    {
+      "nse_symbol": "SBILIFE",
+      "company_name": "SBI Life Insurance Company Ltd",
+      "yahoo_symbol": "SBILIFE.NS"
+    },
+    {
+      "nse_symbol": "GODREJPROP",
+      "company_name": "Godrej Properties Limited",
+      "yahoo_symbol": "GODREJPROP.NS"
+    },
+    {
+      "nse_symbol": "BHARATFORG",
+      "company_name": "Bharat Forge Limited",
+      "yahoo_symbol": "BHARATFORG.NS"
+    },
+    {
+      "nse_symbol": "PRESTIGE",
+      "company_name": "Prestige Estates Projects Limited",
+      "yahoo_symbol": "PRESTIGE.NS"
+    },
+    {
+      "nse_symbol": "BAJAJFINSV",
+      "company_name": "Bajaj Finserv Limited",
+      "yahoo_symbol": "BAJAJFINSV.NS"
+    },
+    {
+      "nse_symbol": "BLUESTARCO",
+      "company_name": "Blue Star Limited",
+      "yahoo_symbol": "BLUESTARCO.NS"
+    },
+    {
+      "nse_symbol": "GODFRYPHLP",
+      "company_name": "Godfrey Phillips India Limited",
+      "yahoo_symbol": "GODFRYPHLP.NS"
+    },
+    {
+      "nse_symbol": "CHOLAFIN",
+      "company_name": "Cholamandalam Investment And Finance Company Limited",
+      "yahoo_symbol": "CHOLAFIN.NS"
+    },
+    {
+      "nse_symbol": "COLPAL",
+      "company_name": "Colgate Palmolive (india) Limited",
+      "yahoo_symbol": "COLPAL.NS"
+    },
+    {
+      "nse_symbol": "PAYTM",
+      "company_name": "One 97 Communications Ltd",
+      "yahoo_symbol": "PAYTM.NS"
+    },
+    {
+      "nse_symbol": "ICICIGI",
+      "company_name": "ICICI Lombard General Insurance Company Ltd",
+      "yahoo_symbol": "ICICIGI.NS"
+    },
+    {
+      "nse_symbol": "ICICIBANK",
+      "company_name": "Icici Bank Limited",
+      "yahoo_symbol": "ICICIBANK.NS"
+    },
+    {
+      "nse_symbol": "PIIND",
+      "company_name": "Pi Industries Limited",
+      "yahoo_symbol": "PIIND.NS"
+    },
+    {
+      "nse_symbol": "APLAPOLLO",
+      "company_name": "Apl Apollo Tubes Limited",
+      "yahoo_symbol": "APLAPOLLO.NS"
+    },
+    {
+      "nse_symbol": "SYRMA",
+      "company_name": "Syrma SGS Technology Ltd",
+      "yahoo_symbol": "SYRMA.NS"
+    },
+    {
+      "nse_symbol": "PIDILITIND",
+      "company_name": "Pidilite Industries Limited",
+      "yahoo_symbol": "PIDILITIND.NS"
+    },
+    {
+      "nse_symbol": "UNITDSPR",
+      "company_name": "United Spirits Ltd",
+      "yahoo_symbol": "UNITDSPR.NS"
+    },
+    {
+      "nse_symbol": "AXISBANK",
+      "company_name": "Axis Bank Limited",
+      "yahoo_symbol": "AXISBANK.NS"
+    },
+    {
+      "nse_symbol": "CIPLA",
+      "company_name": "Cipla Limited",
+      "yahoo_symbol": "CIPLA.NS"
+    },
+    {
+      "nse_symbol": "HCLTECH",
+      "company_name": "Hcl Technologies Limited",
+      "yahoo_symbol": "HCLTECH.NS"
+    },
+    {
+      "nse_symbol": "UNOMINDA",
+      "company_name": "Uno Minda Ltd",
+      "yahoo_symbol": "UNOMINDA.NS"
+    },
+    {
+      "nse_symbol": "CDSL",
+      "company_name": "Central Depository Services Ltd",
+      "yahoo_symbol": "CDSL.NS"
+    },
+    {
+      "nse_symbol": "MFSL",
+      "company_name": "Max Financial Services Limited",
+      "yahoo_symbol": "MFSL.NS"
+    },
+    {
+      "nse_symbol": "DRREDDY",
+      "company_name": "Dr. Reddy's Laboratories Limited",
+      "yahoo_symbol": "DRREDDY.NS"
+    },
+    {
+      "nse_symbol": "ADANIENSOL",
+      "company_name": "Adani Energy Solutions Ltd",
+      "yahoo_symbol": "ADANIENSOL.NS"
+    },
+    {
+      "nse_symbol": "RELIANCE",
+      "company_name": "Reliance Industries Limited",
+      "yahoo_symbol": "RELIANCE.NS"
+    },
+    {
+      "nse_symbol": "JSWSTEEL",
+      "company_name": "Jsw Steel Limited",
+      "yahoo_symbol": "JSWSTEEL.NS"
+    },
+    {
+      "nse_symbol": "NESTLEIND",
+      "company_name": "Nestle India Limited",
+      "yahoo_symbol": "NESTLEIND.NS"
+    },
+    {
+      "nse_symbol": "ASTRAL",
+      "company_name": "Astral Ltd",
+      "yahoo_symbol": "ASTRAL.NS"
+    },
+    {
+      "nse_symbol": "MOTILALOFS",
+      "company_name": "Motilal Oswal Financial Services Limited",
+      "yahoo_symbol": "MOTILALOFS.NS"
+    },
+    {
+      "nse_symbol": "LODHA",
+      "company_name": "Lodha Developers Ltd",
+      "yahoo_symbol": "LODHA.NS"
+    },
+    {
+      "nse_symbol": "VOLTAS",
+      "company_name": "Voltas Limited",
+      "yahoo_symbol": "VOLTAS.NS"
+    },
+    {
+      "nse_symbol": "ADANIGREEN",
+      "company_name": "Adani Green Energy Ltd",
+      "yahoo_symbol": "ADANIGREEN.NS"
+    },
+    {
+      "nse_symbol": "360ONE",
+      "company_name": "360 ONE WAM Ltd",
+      "yahoo_symbol": "360ONE.NS"
+    },
+    {
+      "nse_symbol": "NAUKRI",
+      "company_name": "Info Edge (india) Limited",
+      "yahoo_symbol": "NAUKRI.NS"
+    },
+    {
+      "nse_symbol": "POLICYBZR",
+      "company_name": "PB Fintech Ltd",
+      "yahoo_symbol": "POLICYBZR.NS"
+    },
+    {
+      "nse_symbol": "ZYDUSLIFE",
+      "company_name": "Zydus Lifesciences Ltd",
+      "yahoo_symbol": "ZYDUSLIFE.NS"
+    },
+    {
+      "nse_symbol": "PNBHOUSING",
+      "company_name": "Pnb Housing Finance Limited",
+      "yahoo_symbol": "PNBHOUSING.NS"
+    },
+    {
+      "nse_symbol": "INFY",
+      "company_name": "Infosys Limited",
+      "yahoo_symbol": "INFY.NS"
+    },
+    {
+      "nse_symbol": "SBIN",
+      "company_name": "State Bank Of India Ltd",
+      "yahoo_symbol": "SBIN.NS"
+    },
+    {
+      "nse_symbol": "COCHINSHIP",
+      "company_name": "Cochin Shipyard Ltd",
+      "yahoo_symbol": "COCHINSHIP.NS"
+    },
+    {
+      "nse_symbol": "BDL",
+      "company_name": "Bharat Dynamics Ltd",
+      "yahoo_symbol": "BDL.NS"
+    },
+    {
+      "nse_symbol": "TATACONSUM",
+      "company_name": "TATA Consumer Products Ltd",
+      "yahoo_symbol": "TATACONSUM.NS"
+    },
+    {
+      "nse_symbol": "HAVELLS",
+      "company_name": "Havells India Limited",
+      "yahoo_symbol": "HAVELLS.NS"
+    },
+    {
+      "nse_symbol": "JINDALSTEL",
+      "company_name": "Jindal Steel Ltd",
+      "yahoo_symbol": "JINDALSTEL.NS"
+    },
+    {
+      "nse_symbol": "MAXHEALTH",
+      "company_name": "Max Healthcare Institute Ltd",
+      "yahoo_symbol": "MAXHEALTH.NS"
+    },
+    {
+      "nse_symbol": "BAJFINANCE",
+      "company_name": "Bajaj Finance Limited",
+      "yahoo_symbol": "BAJFINANCE.NS"
+    },
+    {
+      "nse_symbol": "NAM-INDIA",
+      "company_name": "Nippon Life India Asset Management Ltd",
+      "yahoo_symbol": "NAM-INDIA.NS"
+    },
+    {
+      "nse_symbol": "KFINTECH",
+      "company_name": "KFin Technologies Ltd",
+      "yahoo_symbol": "KFINTECH.NS"
+    },
+    {
+      "nse_symbol": "SONACOMS",
+      "company_name": "Sona BLW Precision Forgings Ltd",
+      "yahoo_symbol": "SONACOMS.NS"
+    },
+    {
+      "nse_symbol": "AUBANK",
+      "company_name": "AU Small Finance Bank Ltd",
+      "yahoo_symbol": "AUBANK.NS"
+    },
+    {
+      "nse_symbol": "GODREJCP",
+      "company_name": "Godrej Consumer Products Limited",
+      "yahoo_symbol": "GODREJCP.NS"
+    },
+    {
+      "nse_symbol": "MARICO",
+      "company_name": "Marico Limited",
+      "yahoo_symbol": "MARICO.NS"
+    },
+    {
+      "nse_symbol": "INDIANB",
+      "company_name": "Indian Bank Ltd",
+      "yahoo_symbol": "INDIANB.NS"
+    },
+    {
+      "nse_symbol": "TECHM",
+      "company_name": "Tech Mahindra Limited",
+      "yahoo_symbol": "TECHM.NS"
+    },
+    {
+      "nse_symbol": "INDUSINDBK",
+      "company_name": "Indusind Bank Limited",
+      "yahoo_symbol": "INDUSINDBK.NS"
+    },
+    {
+      "nse_symbol": "HINDALCO",
+      "company_name": "Hindalco Industries Limited",
+      "yahoo_symbol": "HINDALCO.NS"
+    },
+    {
+      "nse_symbol": "SHRIRAMFIN",
+      "company_name": "Shriram Finance Ltd",
+      "yahoo_symbol": "SHRIRAMFIN.NS"
+    },
+    {
+      "nse_symbol": "INDHOTEL",
+      "company_name": "The Indian Hotels Company Limited",
+      "yahoo_symbol": "INDHOTEL.NS"
+    },
+    {
+      "nse_symbol": "HDFCBANK",
+      "company_name": "Hdfc Bank Limited",
+      "yahoo_symbol": "HDFCBANK.NS"
+    },
+    {
+      "nse_symbol": "FORTIS",
+      "company_name": "Fortis Healthcare Limited",
+      "yahoo_symbol": "FORTIS.NS"
+    },
+    {
+      "nse_symbol": "PREMIERENE",
+      "company_name": "Premier Energies Ltd",
+      "yahoo_symbol": "PREMIERENE.NS"
+    },
+    {
+      "nse_symbol": "CGPOWER",
+      "company_name": "CG Power and Industrial Solutions Ltd",
+      "yahoo_symbol": "CGPOWER.NS"
+    },
+    {
+      "nse_symbol": "DLF",
+      "company_name": "Dlf Limited",
+      "yahoo_symbol": "DLF.NS"
+    },
+    {
+      "nse_symbol": "CAMS",
+      "company_name": "Computer Age Management Services Ltd",
+      "yahoo_symbol": "CAMS.NS"
+    },
+    {
+      "nse_symbol": "KALYANKJIL",
+      "company_name": "Kalyan Jewellers India Ltd",
+      "yahoo_symbol": "KALYANKJIL.NS"
+    },
+    {
+      "nse_symbol": "LICHSGFIN",
+      "company_name": "Lic Housing Finance Limited",
+      "yahoo_symbol": "LICHSGFIN.NS"
+    },
+    {
+      "nse_symbol": "HDFCLIFE",
+      "company_name": "HDFC Life Insurance Company Ltd",
+      "yahoo_symbol": "HDFCLIFE.NS"
+    },
+    {
+      "nse_symbol": "PGEL",
+      "company_name": "Pg Electroplast Limited",
+      "yahoo_symbol": "PGEL.NS"
+    },
+    {
+      "nse_symbol": "UPL",
+      "company_name": "Upl Limited",
+      "yahoo_symbol": "UPL.NS"
+    },
+    {
+      "nse_symbol": "SBICARD",
+      "company_name": "SBI Cards & Payment Services Ltd",
+      "yahoo_symbol": "SBICARD.NS"
+    },
+    {
+      "nse_symbol": "HINDZINC",
+      "company_name": "Hindustan Zinc Limited",
+      "yahoo_symbol": "HINDZINC.NS"
+    },
+    {
+      "nse_symbol": "KOTAKBANK",
+      "company_name": "Kotak Mahindra Bank Limited",
+      "yahoo_symbol": "KOTAKBANK.NS"
+    },
+    {
+      "nse_symbol": "KPITTECH",
+      "company_name": "KPIT Technologies Ltd",
+      "yahoo_symbol": "KPITTECH.NS"
+    },
+    {
+      "nse_symbol": "JSWENERGY",
+      "company_name": "Jsw Energy Limited",
+      "yahoo_symbol": "JSWENERGY.NS"
+    },
+    {
+      "nse_symbol": "ICICILIFE",
+      "company_name": "ICICI Life Insurance Ltd",
+      "yahoo_symbol": "ICICILIFE.NS"
+    },
+    {
+      "nse_symbol": "DELHIVERY",
+      "company_name": "Delhivery Ltd",
+      "yahoo_symbol": "DELHIVERY.NS"
+    },
+    {
+      "nse_symbol": "BHEL",
+      "company_name": "Bharat Heavy Electricals Limited",
+      "yahoo_symbol": "BHEL.NS"
+    },
+    {
+      "nse_symbol": "OIL",
+      "company_name": "Oil India Limited",
+      "yahoo_symbol": "OIL.NS"
+    },
+    {
+      "nse_symbol": "VBL",
+      "company_name": "Varun Beverages Limited",
+      "yahoo_symbol": "VBL.NS"
+    },
+    {
+      "nse_symbol": "BEL",
+      "company_name": "Bharat Electronics Limited",
+      "yahoo_symbol": "BEL.NS"
+    },
+    {
+      "nse_symbol": "ABCAPITAL",
+      "company_name": "Aditya Birla Capital Ltd",
+      "yahoo_symbol": "ABCAPITAL.NS"
+    },
+    {
+      "nse_symbol": "JUBLFOOD",
+      "company_name": "Jubilant Foodworks Limited",
+      "yahoo_symbol": "JUBLFOOD.NS"
+    },
+    {
+      "nse_symbol": "CONCOR",
+      "company_name": "Container Corporation Of India Limited",
+      "yahoo_symbol": "CONCOR.NS"
+    },
+    {
+      "nse_symbol": "DABUR",
+      "company_name": "Dabur India Limited",
+      "yahoo_symbol": "DABUR.NS"
+    },
+    {
+      "nse_symbol": "LICI",
+      "company_name": "Life Insurance Corporation of India Ltd",
+      "yahoo_symbol": "LICI.NS"
+    },
+    {
+      "nse_symbol": "PATANJALI",
+      "company_name": "Patanjali Foods Ltd",
+      "yahoo_symbol": "PATANJALI.NS"
+    },
+    {
+      "nse_symbol": "RBLBANK",
+      "company_name": "Rbl Bank Limited",
+      "yahoo_symbol": "RBLBANK.NS"
+    },
+    {
+      "nse_symbol": "COALINDIA",
+      "company_name": "Coal India Limited",
+      "yahoo_symbol": "COALINDIA.NS"
+    },
+    {
+      "nse_symbol": "ANGELONE",
+      "company_name": "Angel One Ltd",
+      "yahoo_symbol": "ANGELONE.NS"
+    },
+    {
+      "nse_symbol": "HINDPETRO",
+      "company_name": "Hindustan Petroleum Corporation Limited",
+      "yahoo_symbol": "HINDPETRO.NS"
+    },
+    {
+      "nse_symbol": "BIOCON",
+      "company_name": "Biocon Limited",
+      "yahoo_symbol": "BIOCON.NS"
+    },
+    {
+      "nse_symbol": "ETERNAL",
+      "company_name": "Eternal Ltd",
+      "yahoo_symbol": "ETERNAL.NS"
+    },
+    {
+      "nse_symbol": "INDUSTOWER",
+      "company_name": "Indus Towers Ltd (Bharti Infratel)",
+      "yahoo_symbol": "INDUSTOWER.NS"
+    },
+    {
+      "nse_symbol": "AMBUJACEM",
+      "company_name": "Ambuja Cements Limited",
+      "yahoo_symbol": "AMBUJACEM.NS"
+    },
+    {
+      "nse_symbol": "NYKAA",
+      "company_name": "FSN E-Commerce Ventures Ltd",
+      "yahoo_symbol": "NYKAA.NS"
+    },
+    {
+      "nse_symbol": "FEDERALBNK",
+      "company_name": "The Federal Bank  Limited",
+      "yahoo_symbol": "FEDERALBNK.NS"
+    },
+    {
+      "nse_symbol": "PETRONET",
+      "company_name": "Petronet Lng Limited",
+      "yahoo_symbol": "PETRONET.NS"
+    },
+    {
+      "nse_symbol": "KARURVYSYA",
+      "company_name": "Karur Vysya Bank Limited",
+      "yahoo_symbol": "KARURVYSYA.NS"
+    },
+    {
+      "nse_symbol": "TATAPOWER",
+      "company_name": "Tata Power Company Limited",
+      "yahoo_symbol": "TATAPOWER.NS"
+    },
+    {
+      "nse_symbol": "NTPC",
+      "company_name": "Ntpc Limited",
+      "yahoo_symbol": "NTPC.NS"
+    },
+    {
+      "nse_symbol": "PFC",
+      "company_name": "Power Finance Corporation Limited",
+      "yahoo_symbol": "PFC.NS"
+    },
+    {
+      "nse_symbol": "ITC",
+      "company_name": "Itc Limited",
+      "yahoo_symbol": "ITC.NS"
+    },
+    {
+      "nse_symbol": "NATIONALUM",
+      "company_name": "National Aluminium Company Limited",
+      "yahoo_symbol": "NATIONALUM.NS"
+    },
+    {
+      "nse_symbol": "RECLTD",
+      "company_name": "REC Ltd",
+      "yahoo_symbol": "RECLTD.NS"
+    },
+    {
+      "nse_symbol": "BPCL",
+      "company_name": "Bharat Petroleum Corporation Limited",
+      "yahoo_symbol": "BPCL.NS"
+    },
+    {
+      "nse_symbol": "BANKBARODA",
+      "company_name": "Bank Of Baroda Ltd",
+      "yahoo_symbol": "BANKBARODA.NS"
+    },
+    {
+      "nse_symbol": "POWERGRID",
+      "company_name": "Power Grid Corporation Of India Limited",
+      "yahoo_symbol": "POWERGRID.NS"
+    },
+    {
+      "nse_symbol": "LTF",
+      "company_name": "L&T Finance Ltd",
+      "yahoo_symbol": "LTF.NS"
+    },
+    {
+      "nse_symbol": "MANAPPURAM",
+      "company_name": "Manappuram Finance Limited",
+      "yahoo_symbol": "MANAPPURAM.NS"
+    },
+    {
+      "nse_symbol": "TMPV",
+      "company_name": "Tata Motors Passenger Vehicles Ltd",
+      "yahoo_symbol": "TMPV.NS"
+    },
+    {
+      "nse_symbol": "VEDL",
+      "company_name": "Vedanta Limited",
+      "yahoo_symbol": "VEDL.NS"
+    },
+    {
+      "nse_symbol": "ONGC",
+      "company_name": "Oil & Natural Gas Corporation Limited",
+      "yahoo_symbol": "ONGC.NS"
+    },
+    {
+      "nse_symbol": "CUB",
+      "company_name": "City Union Bank Limited",
+      "yahoo_symbol": "CUB.NS"
+    },
+    {
+      "nse_symbol": "JIOFIN",
+      "company_name": "Jio Financial Services Ltd",
+      "yahoo_symbol": "JIOFIN.NS"
+    },
+    {
+      "nse_symbol": "UNIONBANK",
+      "company_name": "Union Bank Of India Ltd",
+      "yahoo_symbol": "UNIONBANK.NS"
+    },
+    {
+      "nse_symbol": "ADANIPOWER",
+      "company_name": "Adani Power Limited",
+      "yahoo_symbol": "ADANIPOWER.NS"
+    },
+    {
+      "nse_symbol": "WIPRO",
+      "company_name": "Wipro Limited",
+      "yahoo_symbol": "WIPRO.NS"
+    },
+    {
+      "nse_symbol": "CROMPTON",
+      "company_name": "Crompton Greaves Consumer Electricals Limited",
+      "yahoo_symbol": "CROMPTON.NS"
+    },
+    {
+      "nse_symbol": "GAIL",
+      "company_name": "Gail (india) Limited",
+      "yahoo_symbol": "GAIL.NS"
+    },
+    {
+      "nse_symbol": "RVNL",
+      "company_name": "Rail Vikas Nigam Ltd",
+      "yahoo_symbol": "RVNL.NS"
+    },
+    {
+      "nse_symbol": "SWIGGY",
+      "company_name": "Swiggy Ltd",
+      "yahoo_symbol": "SWIGGY.NS"
+    },
+    {
+      "nse_symbol": "BANKINDIA",
+      "company_name": "Bank Of India Ltd",
+      "yahoo_symbol": "BANKINDIA.NS"
+    },
+    {
+      "nse_symbol": "MOTHERSON",
+      "company_name": "Samvardhana Motherson International Ltd",
+      "yahoo_symbol": "MOTHERSON.NS"
+    },
+    {
+      "nse_symbol": "TATASTEEL",
+      "company_name": "Tata Steel Limited",
+      "yahoo_symbol": "TATASTEEL.NS"
+    },
+    {
+      "nse_symbol": "SAIL",
+      "company_name": "Steel Authority Of India Limited",
+      "yahoo_symbol": "SAIL.NS"
+    },
+    {
+      "nse_symbol": "BANDHANBNK",
+      "company_name": "Bandhan Bank Ltd",
+      "yahoo_symbol": "BANDHANBNK.NS"
+    },
+    {
+      "nse_symbol": "PNB",
+      "company_name": "Punjab National Bank Ltd",
+      "yahoo_symbol": "PNB.NS"
+    },
+    {
+      "nse_symbol": "ASHOKLEY",
+      "company_name": "Ashok Leyland Limited",
+      "yahoo_symbol": "ASHOKLEY.NS"
+    },
+    {
+      "nse_symbol": "IOC",
+      "company_name": "Indian Oil Corporation Limited",
+      "yahoo_symbol": "IOC.NS"
+    },
+    {
+      "nse_symbol": "CANBK",
+      "company_name": "Canara Bank Ltd",
+      "yahoo_symbol": "CANBK.NS"
+    },
+    {
+      "nse_symbol": "IREDA",
+      "company_name": "Indian Renewable Energy Development Agency Ltd",
+      "yahoo_symbol": "IREDA.NS"
+    },
+    {
+      "nse_symbol": "IEX",
+      "company_name": "Indian Energy Exchange Ltd",
+      "yahoo_symbol": "IEX.NS"
+    },
+    {
+      "nse_symbol": "GMRAIRPORT",
+      "company_name": "GMR Airports Ltd",
+      "yahoo_symbol": "GMRAIRPORT.NS"
+    },
+    {
+      "nse_symbol": "MAHABANK",
+      "company_name": "Bank Of Maharashtra Ltd",
+      "yahoo_symbol": "MAHABANK.NS"
+    },
+    {
+      "nse_symbol": "VMM",
+      "company_name": "Vishal Mega Mart Ltd",
+      "yahoo_symbol": "VMM.NS"
+    },
+    {
+      "nse_symbol": "IDFCFIRSTB",
+      "company_name": "IDFC First Bank Ltd",
+      "yahoo_symbol": "IDFCFIRSTB.NS"
+    },
+    {
+      "nse_symbol": "IRFC",
+      "company_name": "Indian Railway Finance Corporation Ltd",
+      "yahoo_symbol": "IRFC.NS"
+    },
+    {
+      "nse_symbol": "NHPC",
+      "company_name": "Nhpc Limited",
+      "yahoo_symbol": "NHPC.NS"
+    },
+    {
+      "nse_symbol": "NBCC",
+      "company_name": "Nbcc (india) Limited",
+      "yahoo_symbol": "NBCC.NS"
+    },
+    {
+      "nse_symbol": "NMDC",
+      "company_name": "Nmdc Limited",
+      "yahoo_symbol": "NMDC.NS"
+    },
+    {
+      "nse_symbol": "UJJIVANSFB",
+      "company_name": "Ujjivan Small Finance Bank Ltd",
+      "yahoo_symbol": "UJJIVANSFB.NS"
+    },
+    {
+      "nse_symbol": "INOXWIND",
+      "company_name": "Inox Wind Limited",
+      "yahoo_symbol": "INOXWIND.NS"
+    },
+    {
+      "nse_symbol": "SAGILITY",
+      "company_name": "Sagility India Ltd",
+      "yahoo_symbol": "SAGILITY.NS"
+    },
+    {
+      "nse_symbol": "SUZLON",
+      "company_name": "Suzlon Energy Limited",
+      "yahoo_symbol": "SUZLON.NS"
+    },
+    {
+      "nse_symbol": "YESBANK",
+      "company_name": "Yes Bank Limited",
+      "yahoo_symbol": "YESBANK.NS"
+    },
+    {
+      "nse_symbol": "IDEA",
+      "company_name": "Vodafone Idea Ltd",
+      "yahoo_symbol": "IDEA.NS"
+    }
+  ]
+}

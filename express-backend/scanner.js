@@ -214,6 +214,7 @@ async function scanStocks(importedCandles) {
           });
           signalCount++;
         }
+
       }
     } catch (e) {
       console.error(`[SCANNER] Error scanning O=H/O=L for ${symbol}:`, e.message);

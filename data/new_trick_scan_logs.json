@@ -1,6 +1,30 @@
 [
   {
     "scan_type": "GAP_UP_DOWN_FUTURES",
+    "trading_date": "2026-12-04",
+    "status": "SUCCESS",
+    "gap_up_count": 2,
+    "gap_down_count": 4,
+    "data_source": "Chartink Futures",
+    "error_message": null,
+    "details": {
+      "segment": "Futures (33489)",
+      "durationMs": 578,
+      "gapUpSymbols": [
+        "INDIGO",
+        "HINDPETRO"
+      ],
+      "gapDownSymbols": [
+        "GVT&D",
+        "GODREJPROP",
+        "PRESTIGE",
+        "MFSL"
+      ]
+    },
+    "scan_time": "2026-12-04T06:27:09.721Z"
+  },
+  {
+    "scan_type": "GAP_UP_DOWN_FUTURES",
     "trading_date": "2026-11-26",
     "status": "SUCCESS",
     "gap_up_count": 4,
