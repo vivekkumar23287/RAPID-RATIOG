@@ -11,6 +11,7 @@ const navLinks = [
   { label: "Home", href: "/" },
   { label: "Company", href: "/prices" },
   { label: "New Trick", href: "/new-trick" },
+  { label: "Scanner History", href: "/scanner-history" },
 ];
 
 export default function Navbar() {

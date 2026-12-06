@@ -14,6 +14,7 @@ const NAV_LINKS = [
     { label: "Home", href: "/" },
     { label: "Live Prices", href: "/prices" },
     { label: "New Trick", href: "/new-trick" },
+    { label: "Scanner History", href: "/scanner-history" },
   ]},
   { group: "Stocks", links: [
     { label: "Company", href: "/prices" },

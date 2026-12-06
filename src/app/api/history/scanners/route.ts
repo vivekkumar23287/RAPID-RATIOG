@@ -46,20 +46,30 @@ export async function GET(req: NextRequest) {
     }
 
     const trickFilter = normalizeTrickFilter(searchParams.get("trick"));
+    const tricksParam = searchParams.get("tricks");
+    const allowedTricks = tricksParam
+      ? new Set(
+          tricksParam
+            .split(",")
+            .map((t) => Number(t.trim()))
+            .filter((n) => n === 1 || n === 2 || n === 3)
+        )
+      : trickFilter === "ALL"
+      ? new Set([1, 2, 3])
+      : new Set([Number(trickFilter)]);
+
     const result = await queryScannerHistory({
       fromDate: check.fromDate,
       toDate: check.toDate,
     });
-    const filteredRows =
-      trickFilter === "ALL"
-        ? result.rows
-        : result.rows.filter((r) => String(r.trick_number) === trickFilter);
+    const filteredRows = result.rows.filter((r) => allowedTricks.has(Number(r.trick_number)));
 
     return NextResponse.json({
       success: true,
       fromDate: check.fromDate,
       toDate: check.toDate,
       trick: trickFilter,
+      selectedTricks: Array.from(allowedTricks).sort(),
       earliestDate: bounds.earliestDate,
       latestDate: bounds.latestDate,
       totalRecords: filteredRows.length,
