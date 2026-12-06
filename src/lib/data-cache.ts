@@ -16,7 +16,6 @@ const memoryCache = new Map<string, CacheEntry<any>>();
 // Default cache TTLs (in milliseconds)
 const TTL_BATCH_PRICES = 15000;   // 15 seconds for live stock quotes
 const TTL_STOCK_DATA   = 30000;   // 30 seconds for candle data
-const TTL_TRICKS_DATA  = 120000;  // 2 minutes for sheet tricks
 
 export function getFromCache<T>(key: string, maxAgeMs: number = TTL_BATCH_PRICES): T | null {
   const entry = memoryCache.get(key);
@@ -155,143 +154,6 @@ export async function fetchStockDataCached(
   return getFromCache<any>(cacheKey, TTL_STOCK_DATA) || null;
 }
 
-/**
- * Fetch and cache sheet tricks data
- */
-export async function fetchTricksDataCached(forceFresh: boolean = false): Promise<any> {
-  const cacheKey = "tricks_export_data";
-
-  if (!forceFresh) {
-    const cached = getFromCache<any>(cacheKey, TTL_TRICKS_DATA);
-    if (cached && isCacheFresh(cacheKey, TTL_TRICKS_DATA)) {
-      return cached;
-    }
-  }
-
-  try {
-    const url = forceFresh ? "/api/export-tricks?format=json&sync=true" : "/api/export-tricks?format=json";
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      saveToCache(cacheKey, data);
-      return data;
-    }
-  } catch (err) {
-    console.warn("[data-cache] Tricks data fetch error:", err);
-  }
-
-  return getFromCache<any>(cacheKey, 3600000) || null;
-}
-
-// ── Trick Scanner Cached Fetchers (Instant Loading) ───────────────────────────
-
-const TTL_SCANNER_DATA = 45000; // 45 seconds cache for pre-calculated trick data
-
-export async function fetchNseGapsCached(forceFresh: boolean = false): Promise<any> {
-  const cacheKey = "scanner_nse_gaps";
-  if (!forceFresh) {
-    const cached = getFromCache<any>(cacheKey, TTL_SCANNER_DATA);
-    if (cached && isCacheFresh(cacheKey, TTL_SCANNER_DATA)) return cached;
-  }
-  try {
-    const res = await fetch("/api/nse-gaps");
-    if (res.ok) {
-      const data = await res.json();
-      saveToCache(cacheKey, data);
-      return data;
-    }
-  } catch (err) {
-    console.warn("[data-cache] nse-gaps error:", err);
-  }
-  return getFromCache<any>(cacheKey, 3600000) || null;
-}
-
-export async function fetchScanner5cCached(forceFresh: boolean = false): Promise<any> {
-  const cacheKey = "scanner_5c_data";
-  if (!forceFresh) {
-    const cached = getFromCache<any>(cacheKey, TTL_SCANNER_DATA);
-    if (cached && isCacheFresh(cacheKey, TTL_SCANNER_DATA)) return cached;
-  }
-  try {
-    const res = await fetch("/api/scanner-5c");
-    if (res.ok) {
-      const data = await res.json();
-      saveToCache(cacheKey, data);
-      return data;
-    }
-  } catch (err) {
-    console.warn("[data-cache] scanner-5c error:", err);
-  }
-  return getFromCache<any>(cacheKey, 3600000) || null;
-}
-
-export async function fetchScanner3cCached(forceFresh: boolean = false): Promise<any> {
-  const cacheKey = "scanner_3c_data";
-  if (!forceFresh) {
-    const cached = getFromCache<any>(cacheKey, TTL_SCANNER_DATA);
-    if (cached && isCacheFresh(cacheKey, TTL_SCANNER_DATA)) return cached;
-  }
-  try {
-    const res = await fetch("/api/scanner-3c");
-    if (res.ok) {
-      const data = await res.json();
-      saveToCache(cacheKey, data);
-      return data;
-    }
-  } catch (err) {
-    console.warn("[data-cache] scanner-3c error:", err);
-  }
-  return getFromCache<any>(cacheKey, 3600000) || null;
-}
-
-export async function fetchScannerRsiCached(forceFresh: boolean = false): Promise<any> {
-  const cacheKey = "scanner_rsi_data";
-  if (!forceFresh) {
-    const cached = getFromCache<any>(cacheKey, TTL_SCANNER_DATA);
-    if (cached && isCacheFresh(cacheKey, TTL_SCANNER_DATA)) return cached;
-  }
-  try {
-    const res = await fetch("/api/scanner-rsi");
-    if (res.ok) {
-      const data = await res.json();
-      saveToCache(cacheKey, data);
-      return data;
-    }
-  } catch (err) {
-    console.warn("[data-cache] scanner-rsi error:", err);
-  }
-  return getFromCache<any>(cacheKey, 3600000) || null;
-}
-
-export async function fetchSignalsCached(forceFresh: boolean = false): Promise<any> {
-  const cacheKey = "signals_data";
-  if (!forceFresh) {
-    const cached = getFromCache<any>(cacheKey, TTL_SCANNER_DATA);
-    if (cached && isCacheFresh(cacheKey, TTL_SCANNER_DATA)) return cached;
-  }
-  try {
-    const res = await fetch("/api/signals");
-    if (res.ok) {
-      const data = await res.json();
-      saveToCache(cacheKey, data);
-      return data;
-    }
-  } catch (err) {
-    console.warn("[data-cache] signals error:", err);
-  }
-  return getFromCache<any>(cacheKey, 3600000) || null;
-}
-
-export function prefetchAllTricksData(): void {
-  Promise.allSettled([
-    fetchNseGapsCached(),
-    fetchScanner5cCached(),
-    fetchScanner3cCached(),
-    fetchScannerRsiCached(),
-    fetchSignalsCached(),
-  ]).catch(() => {});
-}
-
 // ── Smart Prefetch Actions ───────────────────────────────────────────────────
 
 let isNiftyPrefetching = false;
@@ -319,10 +181,4 @@ export function prefetchStockCandles(symbol: string): void {
 
   // Background fetch
   fetchStockDataCached(upper, "1y", "1d");
-}
-
-export function prefetchSheetTricks(): void {
-  const cacheKey = "tricks_export_data";
-  if (isCacheFresh(cacheKey, TTL_TRICKS_DATA)) return;
-  fetchTricksDataCached();
 }

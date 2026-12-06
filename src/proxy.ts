@@ -1,26 +1,18 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-// Public routes: Landing page, auth pages, and public data APIs.
-// The Trick page (/trick-in-nse) is strictly protected for logged-in users only.
+// Public routes: Landing page, auth pages, and public market data APIs.
+// Protected pages (/new-trick) and authenticated endpoints (/api/history/*) require login.
 const isPublicRoute = createRouteMatcher([
   "/",              // Landing / home page
   "/sign-in(.*)",   // Clerk sign-in (all sub-paths)
   "/sign-up(.*)",   // Clerk sign-up (all sub-paths)
   "/prices(.*)",    // Prices page — public
   "/stock(.*)",     // Stock chart page — public
-  "/sheetflow(.*)", // Sheet Flow page — public
   // Public data APIs — market data, no user-specific content
   "/api/batch-prices(.*)",
   "/api/stock-data(.*)",
   "/api/candles(.*)",
-  "/api/nse-gaps(.*)",
-  "/api/scanner-5c(.*)",
-  "/api/scanner-3c(.*)",
-  "/api/scanner-rsi(.*)",
   "/api/setup-db(.*)",
-  "/api/signals(.*)",
-  "/api/export-tricks(.*)",
-  "/api/sync-scanners(.*)",
   "/api/new-trick(.*)",
   "/api/cron/chartink-gap(.*)",
 ]);

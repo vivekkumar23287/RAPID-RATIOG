@@ -13,9 +13,7 @@ const NAV_LINKS = [
   { group: "Platform", links: [
     { label: "Home", href: "/" },
     { label: "Live Prices", href: "/prices" },
-    { label: "Tricks", href: "/trick-in-nse" },
     { label: "New Trick", href: "/new-trick" },
-    { label: "Sheet Flow", href: "/sheetflow" },
   ]},
   { group: "Stocks", links: [
     { label: "Company", href: "/prices" },
