@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { onAppReady } from "@/lib/data-cache";
 
 export default function LoadingScreen() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const [progress, setProgress] = useState(0);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(isHome);
   const [exiting, setExiting] = useState(false);
   const [phase, setPhase] = useState(0);
-  
-  
-  
-  
 
   useEffect(() => {
+    if (!isHome) {
+      setVisible(false);
+      document.body.style.overflow = "";
+      return;
+    }
     if (!visible) return;
     document.body.style.overflow = "hidden";
 
@@ -66,11 +70,17 @@ export default function LoadingScreen() {
       }
     };
 
-    // Minimum display time for branding smoothness
+    // Complete quickly after initial paint so LCP is never blocked by background API calls
+    safeSetTimeout(() => {
+      appDataLoaded = true;
+      checkComplete();
+    }, 150);
+
+    // Minimum display time kept minimal to avoid delaying LCP
     safeSetTimeout(() => {
       minTimePassed = true;
       checkComplete();
-    }, 600);
+    }, 120);
 
     // Natural progress counter while waiting
     safeSetInterval(() => {
@@ -115,7 +125,7 @@ export default function LoadingScreen() {
           }, 350);
         }
       }, 10);
-    }, 2200);
+    }, 350);
 
     return () => {
       isCleanedUp = true;
@@ -124,7 +134,7 @@ export default function LoadingScreen() {
       intervals.forEach(clearInterval);
       window.removeEventListener("load", onLoad);
     };
-  }, [visible]);
+  }, [visible, isHome]);
 
   if (!visible) return null;
 

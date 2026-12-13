@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { List, X } from "@phosphor-icons/react";
@@ -83,9 +84,12 @@ export default function Navbar() {
           rel="noopener noreferrer"
           style={{ textDecoration: "none", display: "flex", alignItems: "center", position: "relative" }}
         >
-          <img
+          <Image
             src="/logo1.png"
-            alt="RapidRatioG Logo"
+            alt="Rapid RatioG Logo"
+            width={132}
+            height={44}
+            priority
             style={{
               height: scrolled ? "36px" : "44px",
               width: "auto",
@@ -224,7 +228,10 @@ export default function Navbar() {
 
         
         <button
+          type="button"
           onClick={() => setMenuOpen(!menuOpen)}
+          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={menuOpen}
           className="mobile-menu-btn"
           style={{
             background: "transparent", border: `1.5px solid ${isHome ? "rgba(255,255,255,0.2)" : "#E2E8F0"}`, borderRadius: "8px",

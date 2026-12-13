@@ -145,6 +145,9 @@ export default function PricesPage() {
             }}
           >
             <div>
+              <h1 style={{ fontFamily: "Satoshi, sans-serif", fontWeight: 900, fontSize: "24px", color: "#0F2044", margin: "0 0 10px", letterSpacing: "-0.5px" }}>
+                Live NSE &amp; Nifty 50 Stock Prices
+              </h1>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <span
                   style={{
@@ -200,6 +203,7 @@ export default function PricesPage() {
               />
               <input
                 type="text"
+                aria-label="Search NSE stocks by company name or ticker"
                 placeholder="Search by company or ticker (e.g., Reliance, BEL)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

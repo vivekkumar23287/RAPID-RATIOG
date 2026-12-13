@@ -64,14 +64,16 @@ export default function EquiductBackground() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const SCALE = 0.25;
     let w = window.innerWidth;
     let h = window.innerHeight;
 
     const resize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = Math.max(160, Math.ceil(w * SCALE));
+      canvas.height = Math.max(90, Math.ceil(h * SCALE));
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       initBlobs(w, h);
     };
     resize();
@@ -125,8 +127,12 @@ export default function EquiductBackground() {
 
     const rgbStr = (c: number[]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 
-    const animate = () => {
-      timeRef.current += 0.003;
+    let lastDraw = 0;
+    const animate = (now: number = 0) => {
+      animRef.current = requestAnimationFrame(animate);
+      if (document.hidden || now - lastDraw < 50) return;
+      lastDraw = now;
+      timeRef.current += 0.006;
       const t = timeRef.current;
       
       
@@ -279,11 +285,9 @@ export default function EquiductBackground() {
       centerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = centerGlow;
       ctx.fillRect(0, 0, w, h);
-
-      animRef.current = requestAnimationFrame(animate);
     };
 
-    animate();
+    animRef.current = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(animRef.current);

@@ -4,6 +4,8 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // Protected pages (/new-trick) and authenticated endpoints (/api/history/*) require login.
 const isPublicRoute = createRouteMatcher([
   "/",              // Landing / home page
+  "/robots.txt",    // Search engine crawler directives
+  "/sitemap.xml",   // Search engine sitemap
   "/sign-in(.*)",   // Clerk sign-in (all sub-paths)
   "/sign-up(.*)",   // Clerk sign-up (all sub-paths)
   "/prices(.*)",    // Prices page — public

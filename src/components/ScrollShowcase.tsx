@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Crosshair, Diamond, ChartLineUp, Lightning } from "@phosphor-icons/react";
+import { TransparentCandle } from "@/components/TransparentImage";
 
 const FONT = "Satoshi, sans-serif";
 const FEATURES: { title: string; desc: string; gradient: string; icon: ReactNode }[] = [
@@ -9,61 +10,6 @@ const FEATURES: { title: string; desc: string; gradient: string; icon: ReactNode
   { title: "Real-Time Data Streams", desc: "Live stock prices flowing in real-time. Watch the market pulse through beautifully animated visualizations.", gradient: "linear-gradient(135deg, #16A34A, #22C55E)", icon: <Lightning size={24} color="white" weight="bold" /> },
   { title: "Interactive Charts & Tools", desc: "Candlestick charts, RSI indicators, and drawing tools that rival professional trading terminals.", gradient: "linear-gradient(135deg, #E01F2E, #B8161F)", icon: <ChartLineUp size={24} color="white" weight="bold" /> },
 ];
-
-function TransparentCandle({ src }: { src: string }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      canvas.width = img.width;
-      canvas.height = img.height;
-      ctx.drawImage(img, 0, 0);
-
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-
-        const greenBlueExcess = Math.max(g - r, b - r);
-        const redExcess = r - Math.max(g, b);
-        const colorExcess = Math.max(greenBlueExcess, redExcess);
-        const brightness = (r * 0.299 + g * 0.587 + b * 0.114);
-
-        if (colorExcess < 35) {
-          if (r > 235 && g > 235 && b > 235) {
-            const alpha = Math.max(0, Math.floor(((brightness - 235) / 20) * 255));
-            data[i + 3] = Math.min(data[i + 3], alpha);
-          } else {
-            data[i + 3] = 0;
-          }
-        } else if (colorExcess < 55) {
-          const factor = (colorExcess - 35) / 20;
-          const alpha = Math.floor(factor * 255);
-          data[i + 3] = Math.min(data[i + 3], alpha);
-        }
-      }
-      ctx.putImageData(imageData, 0, 0);
-    };
-    img.src = src;
-  }, [src]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
-    />
-  );
-}
 
 function ScrollCandleCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);

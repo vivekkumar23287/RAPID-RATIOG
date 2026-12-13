@@ -1,32 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { GithubLogo, LinkedinLogo, Globe, ChartLineUp, ArrowRight } from "@phosphor-icons/react";
+import Image from "next/image";
+import { Globe, ArrowRight } from "@phosphor-icons/react";
 
 const SOCIAL_LINKS = {
-  github: "https://github.com/YOUR_GITHUB",
-  linkedin: "https://linkedin.com/in/YOUR_LINKEDIN",
-  portfolio: "https://YOUR_PORTFOLIO.com",
+  portfolio: "https://portfolio159.vercel.app/",
 };
 
 const NAV_LINKS = [
-  { group: "Platform", links: [
-    { label: "Home", href: "/" },
-    { label: "Live Prices", href: "/prices" },
-    { label: "New Trick", href: "/new-trick" },
-    { label: "Scanner History", href: "/scanner-history" },
-  ]},
-  { group: "Stocks", links: [
-    { label: "Company", href: "/prices" },
-    { label: "Polycab India", href: "/prices" },
-    { label: "IEX", href: "/prices" },
-    { label: "Deepak Nitrite", href: "/prices" },
-  ]},
-  { group: "Legal", links: [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" },
-    { label: "Disclaimer", href: "#" },
-  ]},
+  {
+    group: "Platform", links: [
+      { label: "Home", href: "/" },
+      { label: "Live Prices", href: "/prices" },
+      { label: "New Trick", href: "/new-trick" },
+      { label: "Scanner History", href: "/scanner-history" },
+    ]
+  },
+  {
+    group: "Stocks", links: [
+      { label: "Nifty 50 Prices", href: "/prices" },
+      { label: "Polycab India", href: "/stock/POLYCAB" },
+      { label: "IEX", href: "/stock/IEX" },
+      { label: "Deepak Nitrite", href: "/stock/DEEPAKNTR" },
+    ]
+  },
+  {
+    group: "Charts", links: [
+      { label: "Reliance Industries", href: "/stock/RELIANCE" },
+      { label: "TCS", href: "/stock/TCS" },
+      { label: "HDFC Bank", href: "/stock/HDFCBANK" },
+    ]
+  },
 ];
 
 export default function Footer() {
@@ -47,7 +52,7 @@ export default function Footer() {
           padding: "0 2rem",
         }}
       >
-        
+
         <div
           style={{
             display: "grid",
@@ -58,12 +63,15 @@ export default function Footer() {
           }}
           className="footer-grid"
         >
-          
+
           <div>
             <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", marginBottom: "1.25rem", position: "relative" }}>
-              <img
+              <Image
                 src="/logo1.png"
-                alt="RapidRatioG Logo"
+                alt="Rapid RatioG Logo"
+                width={300}
+                height={100}
+                loading="lazy"
                 style={{
                   height: "100px",
                   width: "auto",
@@ -88,12 +96,10 @@ export default function Footer() {
               Live trading intelligence for Indian markets. Prices, charts, and Excel — all in one place.
             </p>
 
-            
+
             <div style={{ display: "flex", gap: "12px" }}>
               {[
-                { icon: <GithubLogo size={18} weight="fill" />, href: SOCIAL_LINKS.github, label: "GitHub" },
-                { icon: <LinkedinLogo size={18} weight="fill" />, href: SOCIAL_LINKS.linkedin, label: "LinkedIn" },
-                { icon: <Globe size={18} weight="bold" />, href: SOCIAL_LINKS.portfolio, label: "Portfolio" },
+                { icon: <Globe size={18} weight="bold" />, href: SOCIAL_LINKS.portfolio, label: "Creator Portfolio" },
               ].map((s) => (
                 <a
                   key={s.label}
@@ -101,6 +107,7 @@ export default function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   title={s.label}
+                  aria-label={s.label}
                   style={{
                     width: "38px",
                     height: "38px",
@@ -131,7 +138,7 @@ export default function Footer() {
             </div>
           </div>
 
-          
+
           {NAV_LINKS.map((group) => (
             <div key={group.group}>
               <h4
@@ -171,7 +178,7 @@ export default function Footer() {
           ))}
         </div>
 
-        
+
         <div
           style={{
             display: "flex",
@@ -236,7 +243,7 @@ export default function Footer() {
           </Link>
         </div>
 
-        
+
         <div
           style={{
             display: "flex",

@@ -35,9 +35,13 @@ export default function HeroNew() {
     if (!ctx) return;
     let w = (c.width = window.innerWidth), h = (c.height = window.innerHeight);
     const pts: { x: number; y: number; vx: number; vy: number; r: number; o: number }[] = [];
-    for (let i = 0; i < 60; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3, r: Math.random() * 1.5 + 0.5, o: Math.random() * 0.35 + 0.05 });
+    for (let i = 0; i < 34; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3, r: Math.random() * 1.5 + 0.5, o: Math.random() * 0.35 + 0.05 });
     let raf: number;
-    const draw = () => {
+    let lastDraw = 0;
+    const draw = (now: number = 0) => {
+      raf = requestAnimationFrame(draw);
+      if (document.hidden || now - lastDraw < 42) return;
+      lastDraw = now;
       ctx.clearRect(0, 0, w, h);
       pts.forEach((p, i) => {
         p.x += p.vx; p.y += p.vy;
@@ -52,9 +56,8 @@ export default function HeroNew() {
           if (d < 100) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(pts[j].x, pts[j].y); ctx.strokeStyle = `rgba(124,255,239,${0.04 * (1 - d / 100)})`; ctx.lineWidth = 0.5; ctx.stroke(); }
         }
       });
-      raf = requestAnimationFrame(draw);
     };
-    draw();
+    raf = requestAnimationFrame(draw);
     const onR = () => { w = c.width = window.innerWidth; h = c.height = window.innerHeight; };
     window.addEventListener("resize", onR);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onR); };
@@ -198,7 +201,7 @@ export default function HeroNew() {
           
           <h1 style={{ fontFamily: FONT, fontWeight: 800, fontSize: "clamp(44px, 6vw, 88px)", lineHeight: 1, color: "#FFFFFF", letterSpacing: "-2.5px", marginBottom: "1.5rem", maxWidth: 620 }}>
             <div className="hn-l1">Trade with</div>
-            <div className="hn-l2" style={{ color: "#7CFFEF" }}><span ref={wordRef} style={{ display: "inline-block" }} /></div>
+            <div className="hn-l2" style={{ color: "#7CFFEF" }}><span ref={wordRef} style={{ display: "inline-block" }}>Intelligence</span></div>
           </h1>
 
           <p className="hn-sub" style={{ fontFamily: FONT, fontSize: "clamp(15px, 1.8vw, 19px)", fontWeight: 400, color: "rgba(255,255,255,0.65)", lineHeight: 1.75, maxWidth: 500, marginBottom: "2.5rem" }}>
@@ -392,7 +395,12 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
     const candleRestT = 0.33;
 
     
+    let lastKey = "";
     const updateCandleStyles = (p1: { x: number; y: number }, p2: { x: number; y: number }, p3: { x: number; y: number }, opacity: number) => {
+      const key = `${p1.x.toFixed(1)},${p1.y.toFixed(1)},${p2.x.toFixed(1)},${p2.y.toFixed(1)},${p3.x.toFixed(1)},${p3.y.toFixed(1)},${opacity.toFixed(2)}`;
+      if (key === lastKey) return;
+      lastKey = key;
+
       const c1 = candleRefs.candle1Ref.current;
       const c2 = candleRefs.candle2Ref.current;
       const c3 = candleRefs.candle3Ref.current;
@@ -417,6 +425,13 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
       }
     };
 
+    let rafScheduled = false;
+    const requestDraw = () => {
+      if (isDestroyed || rafScheduled) return;
+      rafScheduled = true;
+      animationId = requestAnimationFrame(draw);
+    };
+
     import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
       if (isDestroyed) return;
       import("gsap").then(({ gsap }) => {
@@ -427,6 +442,7 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
           start: "top top",
           end: "bottom top",
           scrub: 2.2,
+          onUpdate: () => requestDraw(),
         });
       });
     });
@@ -479,6 +495,7 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
     const getBezierPoint = getSplinePoint;
 
     const draw = () => {
+      rafScheduled = false;
       if (isDestroyed) return;
       
       ctx.clearRect(0, 0, w * dpr, h * dpr);
@@ -499,7 +516,7 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
         ctx.moveTo(startPt.x, startPt.y);
 
         
-        const steps = 300;
+        const steps = 90;
         for (let i = 1; i <= steps; i++) {
           const t = (i / steps) * currentT;
           const pt = getBezierPoint(t);
@@ -507,16 +524,16 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
         }
 
         
-        ctx.shadowBlur = 18;
-        ctx.shadowColor = "rgba(124, 255, 239, 0.78)";
-        ctx.strokeStyle = "rgba(124, 255, 239, 0.88)";
-        ctx.lineWidth = 3;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
+        ctx.strokeStyle = "rgba(124, 255, 239, 0.22)";
+        ctx.lineWidth = 10;
         ctx.stroke();
 
-        
-        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(124, 255, 239, 0.72)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1;
         ctx.stroke();
@@ -572,7 +589,10 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
         updateCandleStyles(waypoints[0], waypoints[0], waypoints[0], 0);
       }
 
-      animationId = requestAnimationFrame(draw);
+      const stillAnimatingIntro = frame < duration || (reachedHalfWidth && candleFrame < candleDuration);
+      if (stillAnimatingIntro) {
+        requestDraw();
+      }
     };
 
     draw();
