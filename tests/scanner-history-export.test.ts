@@ -51,7 +51,6 @@ test("1. Preview Excel export creates all 10 worksheets for All Tricks and refle
   assert.equal(gapUpRows[0]["Company Name"], "Edited Reliance Name");
   assert.equal(gapUpRows[0]["Trading Date"], "10-12-2026");
 
-  // Multi-trick selection (Trick 1 + Trick 3 => 6 sheets)
   const wb13 = xlsx.read(buildPreviewExcelWorkbook(SAMPLE_EDITED_ROWS, [1, 3]), { type: "buffer" });
   assert.equal(wb13.SheetNames.length, 6);
 });

@@ -29,10 +29,10 @@ function ScrollCandleCanvas() {
 
     
     const buildWaypoints = () => [
-      { x: -30,         y: h * 0.50 },   // entry: left (centered vertically)
-      { x: w * 0.33,    y: h * 0.62 },   // Curve 1 (Trough): gentle dip at 62% height
-      { x: w * 0.66,    y: h * 0.38 },   // Curve 2 (Peak): gentle rise at 38% height
-      { x: w + 30,      y: h * 0.50 },   // exit: right (centered vertically)
+      { x: -30,         y: h * 0.50 },
+      { x: w * 0.33,    y: h * 0.62 },
+      { x: w * 0.66,    y: h * 0.38 },
+      { x: w + 30,      y: h * 0.50 },
     ];
 
     
@@ -157,8 +157,8 @@ function ScrollCandleCanvas() {
 
       st = ScrollTrigger.create({
         trigger: ".ss-sec",
-        start: "top bottom",   // when section top hits viewport bottom → start
-        end:   "bottom top",   // when section bottom leaves viewport top → end
+        start: "top bottom",
+        end:   "bottom top",
         scrub: 2.4,
         onUpdate: (self) => {
           if (isDestroyed) return;

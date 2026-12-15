@@ -1,10 +1,3 @@
-/**
- * data-cache.ts
- *
- * Client-side in-memory cache and prefetching engine.
- * Eliminates redundant network requests, powers instant page transitions,
- * and coordinates initial application loading readiness.
- */
 
 interface CacheEntry<T> {
   data: T;
@@ -13,15 +6,14 @@ interface CacheEntry<T> {
 
 const memoryCache = new Map<string, CacheEntry<any>>();
 
-// Default cache TTLs (in milliseconds)
-const TTL_BATCH_PRICES = 15000;   // 15 seconds for live stock quotes
-const TTL_STOCK_DATA   = 30000;   // 30 seconds for candle data
+const TTL_BATCH_PRICES = 15000;
+const TTL_STOCK_DATA   = 30000;
 
 export function getFromCache<T>(key: string, maxAgeMs: number = TTL_BATCH_PRICES): T | null {
   const entry = memoryCache.get(key);
   if (!entry) return null;
   if (Date.now() - entry.timestamp > maxAgeMs) {
-    return entry.data; // Return stale data for instant display while revalidating
+    return entry.data;
   }
   return entry.data;
 }
@@ -36,7 +28,6 @@ export function saveToCache<T>(key: string, data: T): void {
   memoryCache.set(key, { data, timestamp: Date.now() });
 }
 
-// ── Application Readiness Coordination ──────────────────────────────────────────
 
 let isReady = false;
 const readyCallbacks: Array<() => void> = [];
@@ -77,11 +68,7 @@ export function isAppReady(): boolean {
   return isReady || (typeof window !== "undefined" && Boolean((window as any).__RAPID_APP_READY__));
 }
 
-// ── Prefetching & Cached Fetch Utilities ───────────────────────────────────────
 
-/**
- * Fetch batch prices with in-memory caching and stale-while-revalidate
- */
 export async function fetchBatchPricesCached(
   symbols: string[],
   forceFresh: boolean = false
@@ -102,7 +89,6 @@ export async function fetchBatchPricesCached(
     if (res.ok) {
       const data = await res.json();
       saveToCache(cacheKey, data);
-      // Also cache individual symbols for fine-grained lookup
       Object.entries(data).forEach(([sym, val]) => {
         saveToCache(`price_${sym.toUpperCase()}`, val);
       });
@@ -112,14 +98,10 @@ export async function fetchBatchPricesCached(
     console.warn("[data-cache] Batch prices fetch error:", err);
   }
 
-  // Return stale if available
   const stale = getFromCache<Record<string, any>>(cacheKey, 3600000);
   return stale || {};
 }
 
-/**
- * Fetch and cache stock candle chart data
- */
 export async function fetchStockDataCached(
   symbol: string,
   range: string = "1y",
@@ -154,7 +136,6 @@ export async function fetchStockDataCached(
   return getFromCache<any>(cacheKey, TTL_STOCK_DATA) || null;
 }
 
-// ── Smart Prefetch Actions ───────────────────────────────────────────────────
 
 let isNiftyPrefetching = false;
 export function prefetchAllNiftyPrices(): void {
@@ -179,6 +160,5 @@ export function prefetchStockCandles(symbol: string): void {
   const cacheKey = `stock_data_${upper}_1y_1d_`;
   if (isCacheFresh(cacheKey, TTL_STOCK_DATA)) return;
 
-  // Background fetch
   fetchStockDataCached(upper, "1y", "1d");
 }

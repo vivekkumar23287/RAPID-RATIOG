@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { NIFTY_50_STOCKS } from "@/lib/stocks";
 
-// Symbols that use v8/chart or special APIs (indexes, crypto)
 const SPECIAL_SYMBOL_MAP: Record<string, string> = {
   BTC:       "BTC-USD",
   "BTC-USD": "BTC-USD",
@@ -31,7 +30,6 @@ function toYahooSymbol(symbol: string): string {
   return `${upper}.NS`;
 }
 
-/** Fetch prices for special symbols (indexes, crypto) via Yahoo Finance v8 chart + Binance fallback */
 async function fetchSpecialPrices(specialSymbols: string[]): Promise<Record<string, any>> {
   const result: Record<string, any> = {};
   if (specialSymbols.length === 0) return result;
@@ -72,7 +70,6 @@ async function fetchSpecialPrices(specialSymbols: string[]): Promise<Record<stri
         console.warn(`Special symbol chart fetch error for ${rawSymbol}:`, e);
       }
 
-      // Binance Fallback specifically for BTC
       if (upper === "BTC" || upper === "BTC-USD") {
         try {
           const binanceRes = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", {
@@ -101,7 +98,6 @@ async function fetchSpecialPrices(specialSymbols: string[]): Promise<Record<stri
   return result;
 }
 
-// Global in-memory server cache for live prices (10-second TTL)
 const serverPriceCache = new Map<string, { data: any; timestamp: number }>();
 const SERVER_CACHE_TTL_MS = 10000;
 
@@ -115,7 +111,6 @@ export async function GET(request: Request) {
 
   const requestedSymbols = symbolsParam.split(",").filter(Boolean);
 
-  // Validate all symbols against the allowlist
   const validSymbols = requestedSymbols.filter(s => VALID_SYMBOLS.has(s.toUpperCase()));
   if (validSymbols.length === 0) {
     return NextResponse.json({ error: "No valid symbols provided" }, { status: 400 });
@@ -125,7 +120,6 @@ export async function GET(request: Request) {
   const result: Record<string, any> = {};
   const symbolsToFetch: string[] = [];
 
-  // Check cache first
   for (const sym of validSymbols) {
     const upper = sym.toUpperCase();
     const cached = serverPriceCache.get(upper);
@@ -136,19 +130,16 @@ export async function GET(request: Request) {
     }
   }
 
-  // If all requested symbols are fresh in cache, return immediately (<1ms)
   if (symbolsToFetch.length === 0) {
     return NextResponse.json(result, {
       headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30" }
     });
   }
 
-  // Split remaining symbols: special symbols (indexes, crypto) vs NSE stocks
   const specialSymbols = symbolsToFetch.filter(s => SPECIAL_SYMBOL_MAP[s.toUpperCase()]);
   const nseSymbols = symbolsToFetch.filter(s => !SPECIAL_SYMBOL_MAP[s.toUpperCase()]);
 
   try {
-    // Fetch special (indexes+crypto) and NSE in parallel
     const [specialResult, ...chunkResults] = await Promise.all([
       fetchSpecialPrices(specialSymbols),
       ...buildNseChunkPromises(nseSymbols),
@@ -158,13 +149,11 @@ export async function GET(request: Request) {
     Object.assign(freshData, specialResult);
     chunkResults.forEach(cr => Object.assign(freshData, cr));
 
-    // Update in-memory cache
     Object.entries(freshData).forEach(([sym, val]) => {
       serverPriceCache.set(sym.toUpperCase(), { data: val, timestamp: now });
       result[sym] = val;
     });
 
-    // For any symbol that failed to fetch fresh, fallback to existing cached value if present
     for (const sym of symbolsToFetch) {
       if (!result[sym]) {
         const cached = serverPriceCache.get(sym.toUpperCase());
@@ -177,7 +166,6 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("Critical Direct Fetch error:", error);
-    // Return whatever cached data we have instead of complete failure
     if (Object.keys(result).length > 0) {
       return NextResponse.json(result);
     }
@@ -238,7 +226,6 @@ function buildNseChunkPromises(nseSymbols: string[]): Promise<Record<string, any
         }
       }
     } else {
-      // Fallback: fetch individually via v8 chart endpoint
       await Promise.all(
         symbolsChunk.map(async (symbol, idx) => {
           try {

@@ -20,11 +20,11 @@ export interface GapSignalRecord {
   prev_day_low?: number | null;
   first_candle_high?: number | null;
   first_candle_low?: number | null;
-  trading_date: string; // YYYY-MM-DD
-  candle_time?: string; // e.g. "09:15 - 09:30 AM"
+  trading_date: string;
+  candle_time?: string;
   scan_time?: string;
-  status?: string; // "CONFIRMED"
-  data_source?: string; // "Chartink Futures"
+  status?: string;
+  data_source?: string;
   price?: number | null;
   change_percent?: number | null;
 }
@@ -35,9 +35,9 @@ export interface ThreeCandleGapRecord {
   nse_symbol: string;
   direction: "BULLISH" | "BEARISH";
   timeframe: "15m" | "1h";
-  candle3_close_time: string; // e.g. "09:45 AM"
-  trading_date: string; // YYYY-MM-DD
-  added_at?: string; // e.g. "09:46 AM"
+  candle3_close_time: string;
+  trading_date: string;
+  added_at?: string;
   scan_time?: string;
   status?: string;
   data_source?: string;
@@ -102,14 +102,12 @@ const LOCAL_3C_SIGNALS_FILE = path.join(LOCAL_STORAGE_DIR, "new_trick_3c_signals
 const LOCAL_3C_CURRENT_FILE = path.join(LOCAL_STORAGE_DIR, "new_trick_3c_current.json");
 const LOCAL_LOGS_FILE = path.join(LOCAL_STORAGE_DIR, "new_trick_scan_logs.json");
 
-// In-memory cache for ultra-fast access
 let memorySignalsCache: GapSignalRecord[] = [];
 let memory3CSignalsCache: ThreeCandleGapRecord[] = [];
 let memory3CCurrentCache: ThreeCandleGapRecord[] = [];
 let memoryLogsCache: ScanLogRecord[] = [];
 let dbInitialized = false;
 
-// Ensure local backup storage exists
 function ensureLocalDir() {
   try {
     if (!fs.existsSync(LOCAL_STORAGE_DIR)) {
@@ -139,7 +137,6 @@ function saveLocalSignals(signals: GapSignalRecord[]) {
     const seen = new Set<string>();
     const combined: GapSignalRecord[] = [];
 
-    // Prioritize new signals
     for (const s of [...signals, ...existing]) {
       const key = `${s.nse_symbol}|${s.signal_type}|${s.trading_date}`;
       if (!seen.has(key)) {
@@ -256,7 +253,6 @@ export function resetDaily3CSnapshotIfNeeded(now: Date = new Date()): {
 
 export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promise<void> {
   ensureLocalDir();
-  // Daily Add-Only Merge against any existing same-day snapshot (local file or Neon DB)
   const existingSameDay = loadCurrent3CSnapshot();
   let prev = existingSameDay && existingSameDay.tradingDate === snapshot.tradingDate ? existingSameDay : null;
 
@@ -298,7 +294,6 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
     console.warn("[NEW-TRICK-LOCAL] Error writing current 3C snapshot:", e.message);
   }
 
-  // Also preserve all detected signals in cumulative historical local store
   const allRecords = [
     ...(mergedSnapshot.m15Up || []),
     ...(mergedSnapshot.m15Down || []),
@@ -309,7 +304,6 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
     saveLocal3CSignals(allRecords);
   }
 
-  // Persist to Neon DB using atomic ADD-ONLY insert (unique on scanner_id, nse_symbol, trading_date)
   const historyInputs: ScannerHistoryInput[] = [];
   const lastScannedIST = mergedSnapshot.lastScannedAtIST || formatISTTime12h();
   const scannerCatMap: Record<string, { cat: ScannerCategory; tf: "15m" | "1h" }> = {
@@ -364,7 +358,6 @@ export async function save3CCurrentSnapshot(snapshot: Trick2SnapshotData): Promi
       }
     }
 
-    // Cumulative historical insert
     for (const r of allRecords) {
       try {
         await sql`
@@ -446,20 +439,15 @@ function saveLocalLog(log: ScanLogRecord) {
       ...log,
       scan_time: log.scan_time || new Date().toISOString()
     });
-    // Keep last 100 logs
     const trimmed = existing.slice(0, 100);
     fs.writeFileSync(LOCAL_LOGS_FILE, JSON.stringify(trimmed, null, 2), "utf8");
     memoryLogsCache = trimmed;
   } catch (_) {}
 }
 
-/**
- * Ensures New Trick tables exist in Neon PostgreSQL
- */
 export async function initNewTrickDB(): Promise<void> {
   if (dbInitialized) return;
   try {
-    // Trick 1: Gap Up & Gap Down table
     await sql`
       CREATE TABLE IF NOT EXISTS new_trick_gap_signals (
         id SERIAL PRIMARY KEY,
@@ -490,7 +478,6 @@ export async function initNewTrickDB(): Promise<void> {
     await sql`CREATE INDEX IF NOT EXISTS idx_new_trick_date ON new_trick_gap_signals(trading_date);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_new_trick_symbol ON new_trick_gap_signals(nse_symbol);`;
 
-    // Trick 2: 3-Candle Gap table
     await sql`
       CREATE TABLE IF NOT EXISTS new_trick_3c_signals (
         id SERIAL PRIMARY KEY,
@@ -518,7 +505,6 @@ export async function initNewTrickDB(): Promise<void> {
     await sql`CREATE INDEX IF NOT EXISTS idx_new_trick_3c_date ON new_trick_3c_signals(trading_date);`;
     await sql`CREATE INDEX IF NOT EXISTS idx_new_trick_3c_tf ON new_trick_3c_signals(timeframe, direction);`;
 
-    // Trick 2: Current active snapshot table
     await sql`
       CREATE TABLE IF NOT EXISTS new_trick_3c_current (
         id SERIAL PRIMARY KEY,
@@ -543,7 +529,6 @@ export async function initNewTrickDB(): Promise<void> {
     } catch (_) {}
     await sql`CREATE INDEX IF NOT EXISTS idx_new_trick_3c_cur_date ON new_trick_3c_current(trading_date, scanner_id);`;
 
-    // Scan logs table
     await sql`
       CREATE TABLE IF NOT EXISTS new_trick_scan_logs (
         id SERIAL PRIMARY KEY,
@@ -565,16 +550,11 @@ export async function initNewTrickDB(): Promise<void> {
   }
 }
 
-/**
- * Save Trick 1 gap signals to database with duplicate prevention & resilient local backup
- */
 export async function saveGapSignals(signals: GapSignalRecord[]): Promise<number> {
   if (!signals || signals.length === 0) return 0;
 
-  // 1. Always save to resilient local storage first so data is never lost
   saveLocalSignals(signals);
 
-  // 2. Attempt Neon DB insert
   try {
     await initNewTrickDB();
     for (const s of signals) {
@@ -612,7 +592,6 @@ export async function saveGapSignals(signals: GapSignalRecord[]): Promise<number
     console.warn("[NEW-TRICK-DB] Neon DB insert failed (saved to local backup):", err.message);
   }
 
-  // Persist to unified historical storage (31+ days retention, deduplicated)
   const nowIST = formatISTTime12h();
   const t1History: ScannerHistoryInput[] = signals.map((s) => ({
     tradingDate: s.trading_date,
@@ -629,13 +608,9 @@ export async function saveGapSignals(signals: GapSignalRecord[]): Promise<number
   return signals.length;
 }
 
-/**
- * Save Trick 2 3-Candle Gap signals to database with duplicate prevention & resilient local backup
- */
 export async function save3CGapSignals(signals: ThreeCandleGapRecord[]): Promise<number> {
   if (!signals || signals.length === 0) return 0;
 
-  // Format Added At in IST if not present
   const nowIST = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Kolkata",
     hour: "numeric",
@@ -648,13 +623,10 @@ export async function save3CGapSignals(signals: ThreeCandleGapRecord[]): Promise
     added_at: s.added_at || nowIST
   }));
 
-  // 1. Save to cumulative historical storage
   saveLocal3CSignals(processedSignals);
 
-  // 2. Save to current verified snapshot view
   saveCurrent3CSignals(processedSignals);
 
-  // 2. Attempt Neon DB insert
   try {
     await initNewTrickDB();
     for (const s of processedSignals) {
@@ -686,11 +658,7 @@ export async function save3CGapSignals(signals: ThreeCandleGapRecord[]): Promise
   return signals.length;
 }
 
-/**
- * Log scan execution
- */
 export async function logScanExecution(log: ScanLogRecord): Promise<void> {
-  // Always save locally first
   saveLocalLog(log);
 
   try {
@@ -711,9 +679,6 @@ export async function logScanExecution(log: ScanLogRecord): Promise<void> {
   }
 }
 
-/**
- * Fetch Trick 1 gap signals
- */
 export async function getGapSignals(params: {
   date?: string;
   signalType?: "GAP_UP" | "GAP_DOWN" | "ALL";
@@ -728,7 +693,6 @@ export async function getGapSignals(params: {
   totalDown: number;
 }> {
   let rows: GapSignalRecord[] = [];
-  // Calculate today in Asia/Kolkata
   const now = new Date();
   const istInfo = getISTMarketTime(now);
   const totalMin = istInfo.hour * 60 + istInfo.minute;
@@ -744,7 +708,6 @@ export async function getGapSignals(params: {
     resetDaily3CSnapshotIfNeeded(now);
   }
 
-  // 1. Try Neon DB
   try {
     await initNewTrickDB();
     const dbRows = await sql`
@@ -764,7 +727,6 @@ export async function getGapSignals(params: {
     console.warn("[NEW-TRICK-DB] Neon DB read failed, falling back to local file store:", err.message);
   }
 
-  // 2. Fallback to local backup store strictly for targetDate
   if (rows.length === 0) {
     const localSignals = loadLocalSignals();
     if (localSignals.length > 0) {
@@ -772,7 +734,6 @@ export async function getGapSignals(params: {
     }
   }
 
-  // Determine if today's scan is pending
   const isPending = isToday && rows.length === 0;
 
   let filtered = rows;
@@ -797,11 +758,6 @@ export async function getGapSignals(params: {
   };
 }
 
-/**
- * Fetch Trick 2: 3-Candle Gap signals (15m Up/Down, 1h Up/Down)
- * Returns the current active snapshot of qualifying companies matching the latest Chartink scan,
- * while preserving historical signals in cumulative storage.
- */
 function formatISTTimestampHHMMSS(isoStr?: string): string | undefined {
   if (!isoStr) return undefined;
   try {
@@ -871,7 +827,6 @@ export async function get3CGapSignals(params: {
     return out;
   };
 
-  // 1. Check current verified snapshot first
   const currentSnapshot = loadCurrent3CSnapshot();
   if (currentSnapshot && currentSnapshot.tradingDate === targetDate) {
     const m15UpStatus = currentSnapshot.status?.m15Up || "SUCCESS";
@@ -918,7 +873,6 @@ export async function get3CGapSignals(params: {
     };
   }
 
-  // 2. If not in local snapshot file, check Neon DB new_trick_3c_current
   try {
     await initNewTrickDB();
     const curRows = await sql`
@@ -962,8 +916,6 @@ export async function get3CGapSignals(params: {
     console.warn("[NEW-TRICK-DB] Neon DB current 3C read failed:", err.message);
   }
 
-  // IMPORTANT: For today's live view, NEVER fall back to cumulative historical `new_trick_3c_signals`
-  // because cumulative history accumulates all symbols from earlier intervals and causes extra companies.
   if (isToday) {
     return {
       date: targetDate,
@@ -983,7 +935,6 @@ export async function get3CGapSignals(params: {
     };
   }
 
-  // 3. Fallback to cumulative records (for historical dates)
   let rows: ThreeCandleGapRecord[] = [];
   try {
     await initNewTrickDB();
@@ -1009,7 +960,6 @@ export async function get3CGapSignals(params: {
 
   const isPending = isToday && rows.length === 0;
 
-  // Group by category, deduplicated by symbol
   const filterByTfAndDir = (tf: "15m" | "1h", dir: "BULLISH" | "BEARISH") => {
     const matched = rows.filter(r => r.timeframe === tf && r.direction === dir);
     const seen = new Set<string>();
@@ -1039,9 +989,6 @@ export async function get3CGapSignals(params: {
   };
 }
 
-/**
- * Get distinct available trading dates
- */
 export async function getAvailableTradingDates(): Promise<string[]> {
   try {
     await initNewTrickDB();
@@ -1062,9 +1009,6 @@ export async function getAvailableTradingDates(): Promise<string[]> {
   return dates.slice(0, 60);
 }
 
-/**
- * Get latest scan status details for the dashboard
- */
 export async function getScannerStatusSummary(): Promise<{
   lastScanTime: string | null;
   lastScanStatus: string;

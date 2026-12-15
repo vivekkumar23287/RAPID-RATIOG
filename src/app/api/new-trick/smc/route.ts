@@ -4,7 +4,6 @@ import { analyzeSMC } from "@/lib/smc/smc-engine";
 
 export const dynamic = "force-dynamic";
 
-// Top liquid Futures universe stocks for fast responsive SMC scanning
 const FUTURES_SCAN_UNIVERSE: { symbol: string; name: string }[] = [
   { symbol: "RELIANCE", name: "Reliance Industries Ltd." },
   { symbol: "TCS", name: "Tata Consultancy Services Ltd." },
@@ -28,9 +27,6 @@ const FUTURES_SCAN_UNIVERSE: { symbol: string; name: string }[] = [
   { symbol: "JSWSTEEL", name: "JSW Steel Ltd." },
 ];
 
-/**
- * Fetch candles for a symbol using internal stock-data endpoint
- */
 async function fetchCandles(symbol: string, interval: string = "15m", range: string = "5d") {
   try {
     const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}.NS?interval=${interval}&range=${range}`, {
@@ -74,7 +70,6 @@ export async function GET(req: NextRequest) {
 
     const data = await getSMCSignals({ date, timeframe, direction, category });
 
-    // If database is empty today, perform a lightweight fast scan on top stocks
     if (data.signals.length === 0) {
       const nowIST = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Kolkata",

@@ -15,7 +15,6 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Invalid symbol format' }, { status: 400 });
       }
 
-      // Single symbol status
       const [statusRow] = await sql`
         SELECT
           s.symbol,
@@ -64,7 +63,6 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // All symbols summary
     const rows = await sql`
       SELECT
         s.symbol,
@@ -78,7 +76,6 @@ export async function GET(req: NextRequest) {
       ORDER BY s.symbol
     `;
 
-    // Overall stats
     const [statsRow] = await sql`
       SELECT
         COUNT(DISTINCT symbol) AS total_symbols,

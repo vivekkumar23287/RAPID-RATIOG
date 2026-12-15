@@ -1,7 +1,7 @@
 import { getISTMarketTime, NSE_HOLIDAYS } from "./nse-calendar";
 
 export interface Candle15m {
-  timestamp: number; // Unix seconds (candle start time)
+  timestamp: number;
   open: number;
   high: number;
   low: number;
@@ -17,19 +17,13 @@ export interface Bullish3CandleEvaluation {
 }
 
 export interface Evaluate15mOptions {
-  /** Current epoch ms used to derive completion when `isComplete` is omitted */
   nowMs?: number;
-  /** Delay after 15-minute candle close before treating it as finalized (default 30s) */
   finalizationDelayMs?: number;
-  /** When set (YYYY-MM-DD in IST), only candles from that trading date's 9:15-15:30 IST session are used */
   tradingDateIST?: string;
 }
 
 const FIFTEEN_MIN_SEC = 15 * 60;
 
-/**
- * Format a Date or timestamp into IST YYYY-MM-DD and HH:MM:SS
- */
 export function formatISTDateAndTime(date: Date = new Date()): {
   dateStr: string;
   timeStr: string;
@@ -64,10 +58,6 @@ export function formatISTDateAndTime(date: Date = new Date()): {
   };
 }
 
-/**
- * Determine whether a 15-minute candle starting at `timestampSec` is within
- * NSE market session (09:15 to 15:15 start, closing by 15:30 IST) and completed.
- */
 export function is15mCandleComplete(
   candle: Candle15m,
   nowMs: number = Date.now(),
@@ -81,13 +71,11 @@ export function is15mCandleComplete(
     return false;
   }
 
-  // Valid NSE 15-minute candle start times: 09:15 .. 15:15 IST
   const totalMin = ist.hour * 60 + ist.minute;
   if (totalMin < 9 * 60 + 15 || totalMin > 15 * 60 + 15) {
     return false;
   }
 
-  // Must be aligned to 15-minute offset from 09:15 (i.e. :15, :30, :45, :00)
   if ((totalMin - (9 * 60 + 15)) % 15 !== 0) {
     return false;
   }
@@ -100,13 +88,6 @@ export function is15mCandleComplete(
   return nowMs >= candleCloseMs + finalizationDelayMs;
 }
 
-/**
- * Pure Trick 2 — 15-Minute Bullish evaluator matching Chartink:
- * `[-1] 15 minute Low > [-3] 15 minute High`
- *
- * Uses only completed 15-minute candles sorted chronologically.
- * Returns `null` if fewer than 3 completed candles exist.
- */
 export function evaluate15mBullish3CandleGap(
   candles: Candle15m[],
   options: Evaluate15mOptions = {}
@@ -139,7 +120,6 @@ export function evaluate15mBullish3CandleGap(
   const candle1 = completedCandles.at(-3)!;
   const candle3 = completedCandles.at(-1)!;
 
-  // Strict > comparison (equal boundaries must fail)
   const bullish = candle3.low > candle1.high;
 
   return {
@@ -158,10 +138,6 @@ export interface BullishGapSignal {
   candleTime: number;
 }
 
-/**
- * Detect bullish 3-candle gap (`[-1] 15 minute Low > [-3] 15 minute High`).
- * Derives candle completeness from exchange-aligned IST timestamps when `isComplete` is omitted.
- */
 export function detectBullishGap(
   candles: Candle15m[],
   options: Evaluate15mOptions = {}
@@ -178,10 +154,6 @@ export function detectBullishGap(
   };
 }
 
-/**
- * Scan the full NSE single-stock Futures universe using Yahoo Finance 15m OHLC candles
- * with controlled concurrency, timeouts, and retries.
- */
 export async function scanFuturesUniverse15mBullishOHLC(
   universe: Array<{ nse_symbol: string; company_name: string; yahoo_symbol: string }>,
   options: {
@@ -272,15 +244,6 @@ export async function scanFuturesUniverse15mBullishOHLC(
   };
 }
 
-/**
- * Check if a date/time is an eligible 15-minute completed-candle scan window
- * on an NSE trading day (supports special sessions via `specialSessions` set).
- *
- * Schedule:
- * - First candle: 9:15–9:30 AM -> eligible shortly after 9:30 AM
- * - First same-day 3-candle eligible scan: 9:45–10:00 AM -> 10:00 AM+
- * - Continues every 15 minutes until final candle 3:15–3:30 PM -> 3:30 PM+
- */
 export function isEligible15mScanTime(
   date: Date = new Date(),
   options: {
@@ -312,10 +275,9 @@ export function isEligible15mScanTime(
   const totalSeconds = ist.hour * 3600 + ist.minute * 60 + ist.second;
   const delaySec = options.delaySeconds ?? 30;
 
-  // 09:30:00 + delay (first candle close) or 10:00:00 + delay (first same-day 3-candle close)
   const minMinute = options.requireSameDay3Candles ? 10 * 60 : 9 * 60 + 30;
   const minSeconds = minMinute * 60 + delaySec;
-  const maxSeconds = (15 * 60 + 35) * 60; // Up to 15:35 IST for final 15:30 candle
+  const maxSeconds = (15 * 60 + 35) * 60;
 
   if (totalSeconds < minSeconds || totalSeconds > maxSeconds) {
     return {
@@ -326,7 +288,6 @@ export function isEligible15mScanTime(
     };
   }
 
-  // Compute most recently closed 15-minute slot (aligned to :00, :15, :30, :45)
   const effectiveSec = totalSeconds - delaySec;
   const slotMinute = Math.floor(effectiveSec / 900) * 15;
   const slotHour = Math.floor(slotMinute / 60);
@@ -340,9 +301,6 @@ export function isEligible15mScanTime(
   };
 }
 
-/**
- * Deduplicate matching company records by normalized NSE symbol.
- */
 export function deduplicateBySymbol<T extends { nse_symbol: string }>(items: T[]): T[] {
   const seen = new Set<string>();
   const result: T[] = [];
@@ -356,9 +314,6 @@ export function deduplicateBySymbol<T extends { nse_symbol: string }>(items: T[]
   return result;
 }
 
-/**
- * Execute an async operation with retry on transient errors and single-flight locking.
- */
 export class ScanExecutionGuard {
   private inFlight = false;
   private completedSlots = new Set<string>();
@@ -379,7 +334,6 @@ export class ScanExecutionGuard {
     try {
       const result = await fn();
       this.completedSlots.add(slotKey);
-      // Keep bounded memory for slot keys
       if (this.completedSlots.size > 100) {
         const first = this.completedSlots.values().next().value;
         if (first) this.completedSlots.delete(first);

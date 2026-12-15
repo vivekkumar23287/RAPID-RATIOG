@@ -1,11 +1,3 @@
-/**
- * chartink-backend-scanner.js
- * 
- * Automated Chartink Gap Up/Down and 3-Candle Gap Scanner for FUTURES Segment (Watchlist ID: 33489).
- * - Trick 1: 9:31 AM IST (retry at 9:35, 9:40, 9:45 AM).
- * - Trick 2: 15m & 1h checks throughout trading hours.
- * Saves verified Futures gap results to Neon PostgreSQL.
- */
 
 'use strict';
 
@@ -14,17 +6,14 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
 const { pool } = require('./scanner');
 
-// Verified Chartink Futures segment clauses
 const CHARTINK_CLAUSE_GAP_UP = "( {33489} ( [=1] 15 minute low > 1 day ago high ) )";
 const CHARTINK_CLAUSE_GAP_DOWN = "( {33489} ( [=1] 15 minute high < 1 day ago low ) )";
 
-// Trick 2: 3-Candle Gap Clauses (Completed candles [-1] vs [-3])
 const CHARTINK_CLAUSE_3C_15M_BULLISH = "( {33489} ( [-1] 15 minute low > [-3] 15 minute high ) )";
 const CHARTINK_CLAUSE_3C_15M_BEARISH = "( {33489} ( [-1] 15 minute high < [-3] 15 minute low ) )";
 const CHARTINK_CLAUSE_3C_1H_BULLISH = "( {33489} ( [-1] 1 hour low > [-3] 1 hour high ) )";
 const CHARTINK_CLAUSE_3C_1H_BEARISH = "( {33489} ( [-1] 1 hour high < [-3] 1 hour low ) )";
 
-// Official NSE Holidays (YYYY-MM-DD)
 const NSE_HOLIDAYS = new Set([
   "2026-01-26", "2026-02-17", "2026-03-03", "2026-03-20",
   "2026-04-03", "2026-04-14", "2026-05-01", "2026-05-27",
@@ -51,9 +40,6 @@ function getISTDateParts() {
 let cachedSession = null;
 let sessionExpiresAt = 0;
 
-/**
- * Fetch CSRF token and cookies from Chartink
- */
 async function getChartinkSession() {
   const now = Date.now();
   if (cachedSession && sessionExpiresAt > now) {
@@ -98,9 +84,6 @@ async function getChartinkSession() {
   }
 }
 
-/**
- * Run a single screener query with timeout and retry
- */
 async function queryScreener(clause, session, maxAttempts = 3) {
   let activeSession = session;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -147,9 +130,6 @@ async function queryScreener(clause, session, maxAttempts = 3) {
   return null;
 }
 
-/**
- * Trick 1: Run Gap Up and Gap Down scans
- */
 async function runChartinkBackendScan() {
   const ist = getISTDateParts();
   if (!ist.isTradingDay) {
@@ -255,11 +235,6 @@ function mergeAddOnlyBackend(existingList, newList, tradingDate) {
   return merged;
 }
 
-/**
- * 9:15 AM IST Daily Reset for Trick 2:
- * Clears current-day active lists on active NSE trading days (>= 9:15 AM IST)
- * while preserving all historical detections in new_trick_3c_signals.
- */
 function runDailyResetAt915() {
   const ist = getISTDateParts();
   if (!ist.isTradingDay) {
@@ -306,9 +281,6 @@ function runDailyResetAt915() {
   return { resetPerformed: false, tradingDate: ist.dateStr };
 }
 
-/**
- * Trick 2: Run 3-Candle Gap scans (15m, 1h, or ALL) with DAILY ADD-ONLY persistence
- */
 async function runChartink3CBackendScan(options = {}) {
   const timeframe = options.timeframe || 'ALL';
   const ist = getISTDateParts();
@@ -388,9 +360,8 @@ async function runChartink3CBackendScan(options = {}) {
     const h1Up = r1hUp !== undefined ? (r1hUp !== null ? normalizeAndDedupe(r1hUp, 'BULLISH', '1h', true) : null) : undefined;
     const h1Down = r1hDown !== undefined ? (r1hDown !== null ? normalizeAndDedupe(r1hDown, 'BEARISH', '1h', true) : null) : undefined;
 
-    // 1. Daily Add-Only Upsert into Neon DB new_trick_3c_current (never delete same-day records)
     const upsertCurrentAddOnly = async (scannerId, records) => {
-      if (records === undefined || records === null) return; // Skip if not scanned or failed
+      if (records === undefined || records === null) return;
       try {
         for (const r of records) {
           await pool.query(
@@ -415,7 +386,6 @@ async function runChartink3CBackendScan(options = {}) {
       upsertCurrentAddOnly('bearish1h', h1Down),
     ]);
 
-    // 2. Sync local current snapshot file (../data/new_trick_3c_current.json)
     try {
       const dataDir = path.resolve(__dirname, '../data');
       if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
@@ -474,7 +444,6 @@ async function runChartink3CBackendScan(options = {}) {
       console.warn('[CHARTINK-3C CRON] Local snapshot write warning:', fsErr.message);
     }
 
-    // 3. Preserve cumulative history in new_trick_3c_signals
     const insertItems = async (records) => {
       if (!records || !records.length) return;
       for (const r of records) {

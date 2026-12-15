@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   const fromParam = searchParams.get('from');
   const toParam   = searchParams.get('to');
   const limitParam = searchParams.get('limit');
-  const daysParam  = searchParams.get('days');  // shorthand: days=12, days=30, days=90
+  const daysParam  = searchParams.get('days');
 
   if (!symbol) {
     return NextResponse.json({ error: 'symbol is required' }, { status: 400 });

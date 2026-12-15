@@ -76,13 +76,6 @@ export interface SmartRefreshResponse {
 
 let activeRefreshPromise: Promise<SmartRefreshResponse> | null = null;
 
-/**
- * Execute Smart Refresh:
- * 1. Check Trick 1 freshness first -> reuse cache if fresh, else fetch Chartink & save.
- * 2. Check each of the 4 Trick 2 scanners independently -> reuse cache if current slot is already stored,
- *    else fetch only outdated scanners from Chartink and replace atomically.
- * Prevents duplicate concurrent refresh jobs via single-flight locking.
- */
 export async function executeSmartRefresh(now: Date = new Date()): Promise<SmartRefreshResponse> {
   if (activeRefreshPromise) {
     return activeRefreshPromise;
@@ -95,7 +88,6 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
     const slot15m = getLatestCompleted15mSlot(now);
     const slot1h = getLatestCompleted1hSlot(now);
 
-    // ── STEP 1: CHECK TRICK 1 FIRST ──────────────────────────────────────────
     const [existingT1, statusSummary] = await Promise.all([
       getGapSignals({ date: requiredT1Date }),
       getScannerStatusSummary(),
@@ -138,7 +130,6 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
       }
     }
 
-    // ── STEP 2: CHECK & REFRESH TRICK 2 (DAILY ADD-ONLY + 9:15 AM RESET) ──
     resetDaily3CSnapshotIfNeeded(now);
     const t2TargetDate = slot15m.tradingDate;
     const prevSnapshotRaw = loadCurrent3CSnapshot();
@@ -267,7 +258,6 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
           latestCandleTime: slot.candleLabel,
           candleSlotKey: slot.slotKey,
         };
-        // Daily Add-Only: keep all previously detected companies for today and append only new ones
         return mergeAddOnlyCompanies(currentList, res.items, t2TargetDate);
       } else {
         const hasPrev = currentList.length > 0;
@@ -283,7 +273,6 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
       }
     };
 
-    // Execute only outdated scanners sequentially with small delay to respect Chartink rate limits
     m15Up = await processT2("m15Up", needM15Up, trick2Scanners.bullish15m.clause, "BULLISH", "15m", slot15m, m15Up);
     if (needM15Up && (needM15Down || needH1Up || needH1Down)) await new Promise((r) => setTimeout(r, 200));
     m15Down = await processT2("m15Down", needM15Down, trick2Scanners.bearish15m.clause, "BEARISH", "15m", slot15m, m15Down);
@@ -292,7 +281,6 @@ export async function executeSmartRefresh(now: Date = new Date()): Promise<Smart
     if (needH1Up && needH1Down) await new Promise((r) => setTimeout(r, 200));
     h1Down = await processT2("h1Down", needH1Down, trick2Scanners.bearish1h.clause, "BEARISH", "1h", slot1h, h1Down);
 
-    // Persist snapshot if any Trick 2 scanner was updated
     if (
       statuses.m15Up === "updated" ||
       statuses.m15Down === "updated" ||

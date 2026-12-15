@@ -17,7 +17,6 @@ import {
 export default function PricesPage() {
   const allSymbols = useMemo(() => nifty50Stocks.map((s) => s.symbol), []);
   
-  // Instant hydration from client memory cache if available
   const [livePrices, setLivePrices] = useState<Record<string, { currentPrice: number; change: number; changePercent: number }>>(() => {
     const sortedKey = `batch_prices_${[...nifty50Stocks.map(s => s.symbol)].sort().join(",")}`;
     return getFromCache<Record<string, any>>(sortedKey, 60000) || {};
@@ -54,7 +53,6 @@ export default function PricesPage() {
     };
   }, [allSymbols]);
 
-  // Extract unique sectors
   const sectors = useMemo(() => {
     const set = new Set<string>();
     nifty50Stocks.forEach((s) => {
@@ -63,7 +61,6 @@ export default function PricesPage() {
     return ["All", ...Array.from(set).sort()];
   }, []);
 
-  // Filter stocks based on search query and sector filter
   const filteredStocks = useMemo(() => {
     return nifty50Stocks.filter((stock) => {
       const matchesSearch =
@@ -74,7 +71,6 @@ export default function PricesPage() {
     });
   }, [searchQuery, selectedSector]);
 
-  // Check scroll position to show/hide scroll arrows
   const checkScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -107,17 +103,14 @@ export default function PricesPage() {
     }
   };
 
-  // Mouse wheel scroll handler with passive: false to trap scroll inside filter section
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
 
     const handleWheelNonPassive = (e: WheelEvent) => {
       if (isWrapMode) return;
-      // Prevent browser from scrolling the main page
       e.preventDefault();
       e.stopPropagation();
-      // Scroll filter container horizontally
       el.scrollLeft += e.deltaY;
     };
 
@@ -132,7 +125,6 @@ export default function PricesPage() {
       <Navbar />
 
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "110px 2rem 80px", position: "relative", zIndex: 1 }}>
-        {/* Header & Controls Toolbar */}
         <div style={{ marginBottom: "32px" }}>
           <div
             style={{
@@ -180,7 +172,6 @@ export default function PricesPage() {
               </div>
             </div>
 
-            {/* Search Input */}
             <div
               style={{
                 position: "relative",
@@ -232,7 +223,6 @@ export default function PricesPage() {
             </div>
           </div>
 
-          {/* Sector Category Filter Bar with Smooth Scroll & Layout Toggle */}
           <div style={{ position: "relative" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#475569", fontSize: "13px", fontWeight: 700 }}>
@@ -257,7 +247,6 @@ export default function PricesPage() {
                 )}
               </div>
 
-              {/* View Toggle: Wrap vs Single Row Scroll */}
               <button
                 onClick={() => setIsWrapMode(!isWrapMode)}
                 title={isWrapMode ? "Switch to Scroll Row View" : "Show All Sectors (Grid View)"}
@@ -291,9 +280,7 @@ export default function PricesPage() {
               </button>
             </div>
 
-            {/* Scrollable / Wrappable Container */}
             <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-              {/* Left Scroll Button */}
               {!isWrapMode && showLeftArrow && (
                 <button
                   onClick={() => scrollByAmount(-260)}
@@ -328,7 +315,6 @@ export default function PricesPage() {
                 </button>
               )}
 
-              {/* Pills Box */}
               <div
                 ref={scrollContainerRef}
                 className="sectors-scroll-container"
@@ -405,7 +391,6 @@ export default function PricesPage() {
                 })}
               </div>
 
-              {/* Right Scroll Button */}
               {!isWrapMode && showRightArrow && (
                 <button
                   onClick={() => scrollByAmount(260)}
@@ -443,7 +428,6 @@ export default function PricesPage() {
           </div>
         </div>
 
-        {/* Stock Cards Grid */}
         <section>
           {filteredStocks.length > 0 ? (
             <div
@@ -476,7 +460,6 @@ export default function PricesPage() {
         </section>
       </div>
 
-      {/* Styled Smooth Scrollbar CSS */}
       <style jsx global>{`
         .sectors-scroll-container::-webkit-scrollbar {
           height: 6px;
@@ -559,7 +542,6 @@ const StockCard = memo(function StockCard({ stock, liveData, isLoaded }: { stock
               {stock.symbol}
             </span>
           </div>
-          {/* Sector Tag inside the Box */}
           {stock.sector && (
             <div style={{ marginTop: "6px" }}>
               <span
@@ -580,9 +562,7 @@ const StockCard = memo(function StockCard({ stock, liveData, isLoaded }: { stock
           )}
         </div>
 
-        {/* Bottom Section: Price + Clean Trend Badge matching the photo */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: "20px" }}>
-          {/* Live Price */}
           <div>
             {currentPrice > 0 ? (
               <span
@@ -608,7 +588,6 @@ const StockCard = memo(function StockCard({ stock, liveData, isLoaded }: { stock
             )}
           </div>
 
-          {/* Percentage Change Badge */}
           <span
             style={{
               fontSize: "13px",

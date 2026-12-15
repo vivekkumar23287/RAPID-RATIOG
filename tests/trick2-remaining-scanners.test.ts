@@ -25,7 +25,7 @@ test("1. Scanner 2 (15m Bearish): strict c3.high < c1.low", () => {
   const c3NoGap: CandleOHLC = { timestamp: istTs("2026-12-02", 9, 45), open: 496, high: 505, low: 490, close: 492, isComplete: true, timeframe: "15m" };
 
   assert.equal(detect15mBearish([c1, c2, c3Valid]), true);
-  assert.equal(detect15mBearish([c1, c2, c3Equal]), false); // equal boundary must fail
+  assert.equal(detect15mBearish([c1, c2, c3Equal]), false);
   assert.equal(detect15mBearish([c1, c2, c3NoGap]), false);
 });
 
@@ -50,14 +50,12 @@ test("3. Scanner 4 (1h Bearish): strict c3.high < c1.low", () => {
 });
 
 test("4. Incomplete candles & timeframe separation", () => {
-  // At 12:30 IST, the 12:15-13:15 1h candle is still forming!
   const nowMs = istTs("2026-12-02", 12, 30) * 1000;
   const mixedCandles: CandleOHLC[] = [
     { timestamp: istTs("2026-12-02", 9, 15), open: 100, high: 110, low: 95, close: 105, timeframe: "1h" },
     { timestamp: istTs("2026-12-02", 10, 15), open: 105, high: 115, low: 100, close: 112, timeframe: "1h" },
-    { timestamp: istTs("2026-12-02", 11, 15), open: 112, high: 114, low: 108, close: 110, timeframe: "1h" }, // 108 <= 110 -> false
-    { timestamp: istTs("2026-12-02", 12, 15), open: 120, high: 130, low: 119, close: 125, timeframe: "1h" }, // Incomplete!
-    // 15m candle must be ignored by 1h evaluator
+    { timestamp: istTs("2026-12-02", 11, 15), open: 112, high: 114, low: 108, close: 110, timeframe: "1h" },
+    { timestamp: istTs("2026-12-02", 12, 15), open: 120, high: 130, low: 119, close: 125, timeframe: "1h" },
     { timestamp: istTs("2026-12-02", 11, 45), open: 150, high: 160, low: 149, close: 155, timeframe: "15m" },
   ];
 
@@ -72,24 +70,21 @@ test("4. Incomplete candles & timeframe separation", () => {
 test("5. 1h schedule eligibility (trading day, holiday, outside hours)", () => {
   assert.equal(isEligible1hScanTime(new Date("2026-12-02T11:16:00+05:30")).eligible, true);
   assert.equal(isEligible1hScanTime(new Date("2026-12-02T09:45:00+05:30")).eligible, false);
-  assert.equal(isEligible1hScanTime(new Date("2026-12-25T11:16:00+05:30")).eligible, false); // Christmas
+  assert.equal(isEligible1hScanTime(new Date("2026-12-25T11:16:00+05:30")).eligible, false);
 });
 
 test("6. Historical removal & same-company reappearance when new valid gap forms", () => {
-  // Scan 1: PERSISTENT matches
   let active = deduplicateBySymbol([
     { nse_symbol: "PERSISTENT", company_name: "Persistent Systems" },
     { nse_symbol: "TVSMOTOR", company_name: "TVS Motor" },
   ]);
   assert.equal(active.length, 2);
 
-  // Scan 2: PERSISTENT no longer matches -> removed atomically
   active = deduplicateBySymbol([
     { nse_symbol: "TVSMOTOR", company_name: "TVS Motor" },
   ]);
   assert.deepEqual(active.map((x) => x.nse_symbol), ["TVSMOTOR"]);
 
-  // Scan 3: PERSISTENT forms a new valid gap -> reappears cleanly
   active = deduplicateBySymbol([
     { nse_symbol: "TVSMOTOR", company_name: "TVS Motor" },
     { nse_symbol: "PERSISTENT", company_name: "Persistent Systems" },

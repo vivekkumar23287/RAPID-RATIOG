@@ -105,11 +105,6 @@ export async function initScannerHistoryTable(): Promise<void> {
   }
 }
 
-/**
- * Atomically store Trick 1 & Trick 2 detections in historical storage.
- * Unique on (trading_date, scanner_category, normalized_symbol).
- * Preserves original first_detected_at / first_detected_ist on conflict.
- */
 export async function saveScannerHistoryRecords(records: ScannerHistoryInput[]): Promise<number> {
   if (!records || records.length === 0) return 0;
 

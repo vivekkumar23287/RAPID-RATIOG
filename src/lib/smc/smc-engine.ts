@@ -1,9 +1,3 @@
-/**
- * smc-engine.ts
- *
- * Master Smart Money Concepts (SMC) Calculation Engine:
- * Coordinates Market Structure, FVGs, Order Blocks, and Liquidity into normalized signal outputs.
- */
 
 import { Candle, detectMarketStructure, StructureSignal, SwingPoint } from "./market-structure";
 import { detectFairValueGaps, FairValueGap } from "./fair-value-gaps";
@@ -19,7 +13,7 @@ export interface SMCSignal {
   direction: "BULLISH" | "BEARISH";
   title: string;
   price: number;
-  time: number; // Unix seconds
+  time: number;
   timestampIST: string;
   details?: Record<string, any>;
 }
@@ -39,9 +33,6 @@ export interface SMCAnalysisResult {
   premiumDiscount: PremiumDiscountZones | null;
 }
 
-/**
- * Runs full Smart Money Concepts analysis on candle series
- */
 export function analyzeSMC(
   symbol: string,
   companyName: string,
@@ -56,7 +47,6 @@ export function analyzeSMC(
 
   const signals: SMCSignal[] = [];
 
-  // Helper for IST time
   const formatIST = (ts: number) => {
     return new Intl.DateTimeFormat("en-IN", {
       timeZone: "Asia/Kolkata",
@@ -68,7 +58,6 @@ export function analyzeSMC(
     }).format(new Date(ts * 1000));
   };
 
-  // 1. Structure Signals (Latest BOS / CHoCH within recent bars)
   const recentStructure = structure.signals.slice(-3);
   for (const s of recentStructure) {
     signals.push({
@@ -86,7 +75,6 @@ export function analyzeSMC(
     });
   }
 
-  // 2. Active Fair Value Gaps
   const activeFVGs = fvgs.filter(f => !f.mitigated).slice(-3);
   for (const f of activeFVGs) {
     signals.push({
@@ -104,7 +92,6 @@ export function analyzeSMC(
     });
   }
 
-  // 3. Active Order Blocks
   const activeOBs = orderBlocks.filter(o => !o.mitigated).slice(-3);
   for (const ob of activeOBs) {
     signals.push({
@@ -122,7 +109,6 @@ export function analyzeSMC(
     });
   }
 
-  // 4. Equal Highs / Lows (Liquidity)
   const activeLiquidity = liquidity.filter(l => !l.swept).slice(-2);
   for (const l of activeLiquidity) {
     signals.push({

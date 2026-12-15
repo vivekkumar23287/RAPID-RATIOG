@@ -1,11 +1,3 @@
-/**
- * order-blocks.ts
- *
- * Smart Money Concepts (SMC) Order Block (OB) Engine:
- * - Bullish Order Block: The last down-close candle prior to an impulsive upward displacement breaking structure
- * - Bearish Order Block: The last up-close candle prior to an impulsive downward displacement breaking structure
- * - Mitigation & Invalidation tracking
- */
 
 import { Candle } from "./market-structure";
 
@@ -21,9 +13,6 @@ export interface OrderBlock {
   volumeRatio?: number;
 }
 
-/**
- * Detect Order Blocks with volume & displacement confirmation
- */
 export function detectOrderBlocks(candles: Candle[], lookback: number = 5): OrderBlock[] {
   const orderBlocks: OrderBlock[] = [];
 
@@ -32,7 +21,6 @@ export function detectOrderBlocks(candles: Candle[], lookback: number = 5): Orde
     const next1 = candles[i + 1];
     const next2 = candles[i + 2];
 
-    // Bullish OB: Bearish candle (close < open) followed by strong bullish breakout
     const isBearishCandle = candle.close < candle.open;
     const isBullishImpulse = next1.close > candle.high && next2.close > next1.high;
 
@@ -48,7 +36,6 @@ export function detectOrderBlocks(candles: Candle[], lookback: number = 5): Orde
       });
     }
 
-    // Bearish OB: Bullish candle (close > open) followed by strong bearish breakdown
     const isBullishCandle = candle.close > candle.open;
     const isBearishImpulse = next1.close < candle.low && next2.close < next1.low;
 
@@ -65,7 +52,6 @@ export function detectOrderBlocks(candles: Candle[], lookback: number = 5): Orde
     }
   }
 
-  // Check mitigation
   for (const ob of orderBlocks) {
     for (let j = ob.startIndex + 3; j < candles.length; j++) {
       const c = candles[j];

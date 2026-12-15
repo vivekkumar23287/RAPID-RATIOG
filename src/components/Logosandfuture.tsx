@@ -328,7 +328,7 @@ export function FutureSection() {
                 transition: "all 0.3s ease",
                 position: "relative",
                 overflow: "hidden",
-                opacity: 0, // GSAP animates
+                opacity: 0,
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.borderColor = "rgba(230,161,0,0.45)";
@@ -383,7 +383,7 @@ export function FutureSection() {
               textDecoration: "none",
               transition: "all 0.3s cubic-bezier(0.34,1.56,0.64,1)",
               boxShadow: "0 6px 24px rgba(230,161,0,0.35)",
-              opacity: 0, // GSAP animates
+              opacity: 0,
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = "translateY(-3px) scale(1.03)";

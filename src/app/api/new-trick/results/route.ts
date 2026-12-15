@@ -9,14 +9,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const date = searchParams.get("date") || undefined;
 
-    // Fetch Trick 1, Trick 2, and latest scan log status concurrently
     let [t1Results, t2Results, statusSummary] = await Promise.all([
       getGapSignals({ date }),
       get3CGapSignals({ date }),
       getScannerStatusSummary(),
     ]);
 
-    // Trigger initial scan if Trick 1 is empty OR Trick 2 hasn't been scanned today yet (isPending)
     const t1Empty = t1Results.gapUps.length === 0 && t1Results.gapDowns.length === 0;
     const t2NeedsInitialScan = t2Results.isToday && t2Results.isPending;
 
@@ -28,7 +26,6 @@ export async function GET(req: NextRequest) {
         if (t2NeedsInitialScan) tasks.push(run3CGapScan({ forceScan: false }));
         await Promise.allSettled(tasks);
 
-        // Re-read populated records
         [t1Results, t2Results] = await Promise.all([
           getGapSignals({ date }),
           get3CGapSignals({ date }),
@@ -38,7 +35,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Current IST formatted timestamp
     const nowIST = new Date().toLocaleTimeString("en-US", {
       timeZone: "Asia/Kolkata",
       hour: "numeric",
@@ -66,7 +62,6 @@ export async function GET(req: NextRequest) {
       m15UpStatus: t2Results.m15UpStatus || (t2Results.isPending ? "PENDING" : "SUCCESS"),
       m15UpError: t2Results.m15UpError || null,
       scannerMeta: t2Results.scannerMeta || null,
-      // Trick 1
       gapUps: t1Results.gapUps.map((s) => ({
         company_name: s.company_name,
         nse_symbol: s.nse_symbol,
@@ -75,7 +70,6 @@ export async function GET(req: NextRequest) {
         company_name: s.company_name,
         nse_symbol: s.nse_symbol,
       })),
-      // Trick 2 (3-Candle Gap)
       m15Up: t2Results.m15Up.map((s) => ({
         company_name: s.company_name,
         nse_symbol: s.nse_symbol,

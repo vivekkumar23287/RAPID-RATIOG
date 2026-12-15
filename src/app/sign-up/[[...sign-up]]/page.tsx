@@ -13,7 +13,6 @@ export default function SignUpPage() {
         overflow: "hidden",
       }}
     >
-      {/* Background decoration */}
       <div
         style={{
           position: "absolute",

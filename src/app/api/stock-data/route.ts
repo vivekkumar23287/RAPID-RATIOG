@@ -28,7 +28,6 @@ function getYahooSymbol(symbol: string): string {
   return `${upper}.NS`;
 }
 
-// ── Range → seconds look-up ──────────────────────────────────────────────────
 function rangeToDays(range: string): number {
   const map: Record<string, number> = {
     "1d": 1, "2d": 2, "5d": 5, "10d": 10, "12d": 12, "15d": 15,
@@ -37,7 +36,6 @@ function rangeToDays(range: string): number {
   return map[range] ?? 30;
 }
 
-// ── Serve 15-minute candles from the database (primary source) ───────────────
 async function get15mFromDB(
   symbol: string,
   range: string,
@@ -81,7 +79,6 @@ async function get15mFromDB(
   return { candles: [], fromDB: false };
 }
 
-// In-memory server cache for stock candles (10s intraday, 60s daily)
 const serverStockDataCache = new Map<string, { data: any; timestamp: number }>();
 
 export async function GET(req: NextRequest) {
@@ -91,7 +88,6 @@ export async function GET(req: NextRequest) {
   const interval = searchParams.get("interval") || "1d";
   const dateParam = searchParams.get("date");
 
-  // Validate inputs against allowlists
   if (!SYMBOL_REGEX.test(symbol.toUpperCase())) {
     return NextResponse.json({ error: "Invalid symbol format" }, { status: 400 });
   }
@@ -110,7 +106,6 @@ export async function GET(req: NextRequest) {
   const now = Date.now();
   const cacheTtlMs = isIntraday ? 10000 : 60000;
 
-  // Serve from in-memory cache if fresh
   const cached = serverStockDataCache.get(cacheKey);
   if (cached && now - cached.timestamp < cacheTtlMs) {
     return NextResponse.json(cached.data, {
@@ -123,7 +118,6 @@ export async function GET(req: NextRequest) {
   const yahooSymbol = getYahooSymbol(symbol);
   const CACHE_DURATION_SECONDS = 7;
 
-  // ── Historical date request (existing feature) ────────────────────────────
   if (dateParam) {
     try {
       const [histChart] = await sql`
@@ -155,18 +149,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // ── 15-minute interval: try database FIRST ────────────────────────────────
   if (interval === "15m") {
     const { candles: dbCandles, fromDB } = await get15mFromDB(symbol, range);
     if (fromDB && dbCandles.length > 0) {
-      // Compute price stats from the candles themselves
       const lastCandle = dbCandles[dbCandles.length - 1];
       const prevCandle = dbCandles.length > 1 ? dbCandles[dbCandles.length - 2] : lastCandle;
       const currentPrice  = lastCandle.close;
       const previousClose = prevCandle.close;
       const change        = currentPrice - previousClose;
 
-      // Enrich the last candle with live price if available (cache check)
       let finalPrice = currentPrice;
       try {
         const [cached] = await sql`
@@ -179,9 +170,8 @@ export async function GET(req: NextRequest) {
             finalPrice = Number(cached.price);
           }
         }
-      } catch (_) { /* ignore */ }
+      } catch (_) {  }
 
-      // Update forming candle with live price
       const nowTs = Math.floor(Date.now() / 1000);
       const currentSlot = Math.floor(nowTs / 900) * 900;
       const enriched = [...dbCandles];
@@ -221,11 +211,9 @@ export async function GET(req: NextRequest) {
         source: "database",
       });
     }
-    // If DB has no data, fall through to Yahoo Finance
     console.log(`[stock-data] No DB candles for ${symbol} 15m — falling back to Yahoo`);
   }
 
-  // ── Live price cache check ─────────────────────────────────────────────────
   let cachedData = null;
   let isCacheFresh = false;
 
@@ -245,7 +233,6 @@ export async function GET(req: NextRequest) {
     console.error("Database cache read error (chart):", dbError);
   }
 
-  // ── Yahoo Finance fetch ────────────────────────────────────────────────────
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?range=${range}&interval=${interval}&includePrePost=false`;
 
@@ -342,8 +329,6 @@ export async function GET(req: NextRequest) {
     let change        = currentPrice - previousClose;
     let changePercent = previousClose ? (change / previousClose) * 100 : 0;
 
-    // In Yahoo v8 chart, when range is multi-day (e.g. 1y, 6m), meta.chartPreviousClose is the price
-    // prior to the START of the range (1 year ago). We prefer meta.fulldayChange or yesterday's candle:
     if (meta?.fulldayChange != null && meta?.fulldayChange !== 0) {
       change = meta.fulldayChange;
       changePercent = meta.fulldayChangePercent ?? meta.regularMarketChangePercent ?? changePercent;
@@ -377,7 +362,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Update live price cache (fire-and-forget, auto-creates table if needed)
     if (!isCacheFresh) {
       (async () => {
         try {
@@ -400,7 +384,6 @@ export async function GET(req: NextRequest) {
               last_updated   = NOW()
           `;
         } catch (e: any) {
-          // Cache write is non-blocking
         }
       })();
     }

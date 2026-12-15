@@ -8,7 +8,7 @@ import {
 } from "./trick2-15m-bullish";
 
 export interface CandleOHLC {
-  timestamp: number; // Unix seconds (candle start)
+  timestamp: number;
   open: number;
   high: number;
   low: number;
@@ -25,9 +25,6 @@ export interface EvaluateRemainingOptions {
 
 const ONE_HOUR_SEC = 60 * 60;
 
-/**
- * Validate raw OHLC candle values and timestamps
- */
 export function isValidOHLC(c: CandleOHLC | null | undefined): c is CandleOHLC {
   return (
     c != null &&
@@ -40,11 +37,6 @@ export function isValidOHLC(c: CandleOHLC | null | undefined): c is CandleOHLC {
   );
 }
 
-/**
- * Determine whether a 1-hour candle is complete and within NSE market hours (09:15–15:30 IST).
- * Supports both clock-hour alignment (09:15–10:00, 10:00–11:00, ..., 15:00–15:30)
- * and 9:15-offset alignment (09:15–10:15, ..., 14:15–15:15, 15:15–15:30).
- */
 export function is1hCandleComplete(
   candle: CandleOHLC,
   nowMs: number = Date.now(),
@@ -68,19 +60,12 @@ export function is1hCandleComplete(
     return true;
   }
 
-  // Determine candle close time in IST:
-  // - If starting at 15:00 or 15:15, market closes at 15:30 IST
-  // - If starting at 09:15 on clock-hour alignment, it closes at 10:00 (45m) or 10:15 (60m)
-  // Using standard 60m duration capped at 15:30 IST:
   const minutesUntilClose =
     ist.hour === 15 ? Math.max(15, 30 - ist.minute) : 60;
   const candleCloseMs = (candle.timestamp + minutesUntilClose * 60) * 1000;
   return nowMs >= candleCloseMs + finalizationDelayMs;
 }
 
-/**
- * Filter and chronologically sort completed 15m candles
- */
 export function prepareCompleted15mCandles(
   candles: CandleOHLC[],
   options: EvaluateRemainingOptions = {}
@@ -98,9 +83,6 @@ export function prepareCompleted15mCandles(
     .sort((a, b) => a.timestamp - b.timestamp);
 }
 
-/**
- * Filter and chronologically sort completed 1h candles
- */
 export function prepareCompleted1hCandles(
   candles: CandleOHLC[],
   options: EvaluateRemainingOptions = {}
@@ -118,10 +100,6 @@ export function prepareCompleted1hCandles(
     .sort((a, b) => a.timestamp - b.timestamp);
 }
 
-/**
- * Scanner 2 — 15-Minute Bearish: `[-1] 15 minute High < [-3] 15 minute Low`
- * Expects completed candles sorted chronologically (oldest to newest).
- */
 export function detect15mBearish(candles: CandleOHLC[]): boolean {
   if (!Array.isArray(candles) || candles.length < 3) return false;
   const c1 = candles.at(-3);
@@ -131,10 +109,6 @@ export function detect15mBearish(candles: CandleOHLC[]): boolean {
   return c3.high < c1.low;
 }
 
-/**
- * Scanner 3 — 1-Hour Bullish: `[-1] 1 hour Low > [-3] 1 hour High`
- * Expects completed candles sorted chronologically (oldest to newest).
- */
 export function detect1hBullish(candles: CandleOHLC[]): boolean {
   if (!Array.isArray(candles) || candles.length < 3) return false;
   const c1 = candles.at(-3);
@@ -144,10 +118,6 @@ export function detect1hBullish(candles: CandleOHLC[]): boolean {
   return c3.low > c1.high;
 }
 
-/**
- * Scanner 4 — 1-Hour Bearish: `[-1] 1 hour High < [-3] 1 hour Low`
- * Expects completed candles sorted chronologically (oldest to newest).
- */
 export function detect1hBearish(candles: CandleOHLC[]): boolean {
   if (!Array.isArray(candles) || candles.length < 3) return false;
   const c1 = candles.at(-3);
@@ -157,9 +127,6 @@ export function detect1hBearish(candles: CandleOHLC[]): boolean {
   return c3.high < c1.low;
 }
 
-/**
- * Safe wrapper that validates/filters completed 15m candles before calling detect15mBearish
- */
 export function evaluate15mBearish(
   rawCandles: CandleOHLC[],
   options: EvaluateRemainingOptions = {}
@@ -170,9 +137,6 @@ export function evaluate15mBearish(
   return { matched, candle3Time: completed.at(-1)?.timestamp };
 }
 
-/**
- * Safe wrapper that validates/filters completed 1h candles before calling detect1hBullish
- */
 export function evaluate1hBullish(
   rawCandles: CandleOHLC[],
   options: EvaluateRemainingOptions = {}
@@ -183,9 +147,6 @@ export function evaluate1hBullish(
   return { matched, candle3Time: completed.at(-1)?.timestamp };
 }
 
-/**
- * Safe wrapper that validates/filters completed 1h candles before calling detect1hBearish
- */
 export function evaluate1hBearish(
   rawCandles: CandleOHLC[],
   options: EvaluateRemainingOptions = {}
@@ -196,11 +157,6 @@ export function evaluate1hBearish(
   return { matched, candle3Time: completed.at(-1)?.timestamp };
 }
 
-/**
- * Check if a date/time is an eligible 1-hour candle scan window on an NSE trading day.
- * Supports clock-hour closes (10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 15:30 IST)
- * and 9:15-offset closes (10:15, 11:15, 12:15, 13:15, 14:15, 15:15, 15:30 IST).
- */
 export function isEligible1hScanTime(
   date: Date = new Date(),
   options: {
@@ -238,9 +194,6 @@ export function isEligible1hScanTime(
   return { eligible: true, tradingDate: marketTime.dateStr };
 }
 
-/**
- * Shared OHLC fetcher for Yahoo Finance candles (reused across 15m and 1h fallback scanners)
- */
 async function fetchYahooCandles(
   yahooSymbol: string,
   interval: "15m" | "1h",
@@ -280,9 +233,6 @@ async function fetchYahooCandles(
   );
 }
 
-/**
- * Separate OHLC fallback scanner for Scanner 2 (15m Bearish) across all NSE Futures
- */
 export async function scanFuturesUniverse15mBearishOHLC(
   universe: Array<{ nse_symbol: string; company_name: string; yahoo_symbol: string }>,
   options: EvaluateRemainingOptions & { concurrency?: number } = {}
@@ -319,10 +269,6 @@ export async function scanFuturesUniverse15mBearishOHLC(
   };
 }
 
-/**
- * Separate OHLC fallback scanner for Scanner 3 (1h Bullish) & Scanner 4 (1h Bearish)
- * Fetches 1h candles once per symbol and evaluates both independent strategies.
- */
 export async function scanFuturesUniverse1hOHLC(
   universe: Array<{ nse_symbol: string; company_name: string; yahoo_symbol: string }>,
   options: EvaluateRemainingOptions & { concurrency?: number } = {}

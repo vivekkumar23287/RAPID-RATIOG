@@ -1,10 +1,3 @@
-/**
- * liquidity.ts
- *
- * Smart Money Concepts (SMC) Liquidity & Zones Engine:
- * - Equal Highs (EQH) & Equal Lows (EQL) (Liquidity pools)
- * - Premium, Discount & Equilibrium zones
- */
 
 import { Candle, SwingPoint, detectSwingPoints } from "./market-structure";
 
@@ -26,9 +19,6 @@ export interface PremiumDiscountZones {
   discountZone: [number, number];
 }
 
-/**
- * Detect Equal Highs (EQH) and Equal Lows (EQL) within a threshold percentage
- */
 export function detectLiquidity(candles: Candle[], thresholdPercent: number = 0.15): LiquidityLevel[] {
   const swings = detectSwingPoints(candles, 3);
   const levels: LiquidityLevel[] = [];
@@ -36,7 +26,6 @@ export function detectLiquidity(candles: Candle[], thresholdPercent: number = 0.
   const highs = swings.filter(s => s.type === "HIGH");
   const lows = swings.filter(s => s.type === "LOW");
 
-  // Check Equal Highs
   for (let i = 0; i < highs.length - 1; i++) {
     for (let j = i + 1; j < Math.min(i + 5, highs.length); j++) {
       const h1 = highs[i];
@@ -56,7 +45,6 @@ export function detectLiquidity(candles: Candle[], thresholdPercent: number = 0.
     }
   }
 
-  // Check Equal Lows
   for (let i = 0; i < lows.length - 1; i++) {
     for (let j = i + 1; j < Math.min(i + 5, lows.length); j++) {
       const l1 = lows[i];
@@ -76,7 +64,6 @@ export function detectLiquidity(candles: Candle[], thresholdPercent: number = 0.
     }
   }
 
-  // Check sweeps by later candles
   for (const lvl of levels) {
     const afterTime = Math.max(lvl.time1, lvl.time2);
     for (const c of candles) {
@@ -98,9 +85,6 @@ export function detectLiquidity(candles: Candle[], thresholdPercent: number = 0.
   return levels;
 }
 
-/**
- * Calculate Premium, Discount, and Equilibrium zones from major swing range
- */
 export function calculatePremiumDiscount(candles: Candle[], lookbackBars: number = 50): PremiumDiscountZones | null {
   if (candles.length < lookbackBars) return null;
   const recent = candles.slice(-lookbackBars);

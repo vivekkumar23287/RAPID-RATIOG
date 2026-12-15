@@ -8,13 +8,11 @@ export async function POST(req: NextRequest) {
   try {
     console.log("[API] Manual scan triggered for New Trick (Trick 1 & Trick 2)...");
 
-    // Run both scans concurrently
     const [t1Outcome, t2Outcome] = await Promise.all([
       runFullChartinkScan({ forceScan: true }),
       run3CGapScan({ forceScan: true }),
     ]);
 
-    // Fetch updated signals from DB/cache
     const [updatedT1, updatedT2] = await Promise.all([
       getGapSignals({ date: t1Outcome.tradingDate }),
       get3CGapSignals({ date: t1Outcome.tradingDate }),
@@ -23,14 +21,12 @@ export async function POST(req: NextRequest) {
     const gapUps = updatedT1.gapUps.length > 0 ? updatedT1.gapUps : t1Outcome.gapUps;
     const gapDowns = updatedT1.gapDowns.length > 0 ? updatedT1.gapDowns : t1Outcome.gapDowns;
 
-    // For Trick 2, always use the fresh scan outcome when each scanner succeeded (even if 0 matches!)
     const meta = t2Outcome.scannerMeta || updatedT2.scannerMeta;
     const m15Up = meta?.m15Up?.status === "SUCCESS" ? t2Outcome.m15Up : updatedT2.m15Up;
     const m15Down = meta?.m15Down?.status === "SUCCESS" ? t2Outcome.m15Down : updatedT2.m15Down;
     const h1Up = meta?.h1Up?.status === "SUCCESS" ? t2Outcome.h1Up : updatedT2.h1Up;
     const h1Down = meta?.h1Down?.status === "SUCCESS" ? t2Outcome.h1Down : updatedT2.h1Down;
 
-    // Current IST time string
     const nowIST = new Date().toLocaleTimeString("en-US", {
       timeZone: "Asia/Kolkata",
       hour: "numeric",

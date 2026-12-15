@@ -1,28 +1,8 @@
-/**
- * candle-db.js
- * Database operations for 15-minute candle storage.
- * Uses node-postgres (pg) Pool — same connection as the rest of express-backend.
- */
 
 'use strict';
 
-const { pool } = require('./scanner');  // reuse the existing pg Pool
+const { pool } = require('./scanner');
 
-// ── Upsert a batch of candles ─────────────────────────────────────────────────
-/**
- * @param {string} symbol
- * @param {string} exchange
- * @param {Array<{
- *   timestamp: number,   // Unix UTC seconds (candle open)
- *   open: number,
- *   high: number,
- *   low: number,
- *   close: number,
- *   volume: number,
- *   isComplete: boolean
- * }>} candles
- * @returns {{ inserted: number, updated: number }}
- */
 async function upsertCandles(symbol, exchange = 'NSE', candles) {
   if (!candles || candles.length === 0) return { inserted: 0, updated: 0 };
 
@@ -79,14 +59,6 @@ async function upsertCandles(symbol, exchange = 'NSE', candles) {
   }
 }
 
-// ── Fetch candles for a symbol in a time range ────────────────────────────────
-/**
- * @param {string} symbol
- * @param {number} fromTs   Unix UTC seconds
- * @param {number} toTs     Unix UTC seconds
- * @param {string} exchange
- * @returns {Array<object>}
- */
 async function fetchCandlesFromDB(symbol, fromTs, toTs, exchange = 'NSE') {
   const result = await pool.query(
     `SELECT
@@ -109,7 +81,6 @@ async function fetchCandlesFromDB(symbol, fromTs, toTs, exchange = 'NSE') {
   return result.rows;
 }
 
-// ── Latest stored candle timestamp for a symbol ───────────────────────────────
 async function getLatestCandleTs(symbol, exchange = 'NSE') {
   const result = await pool.query(
     `SELECT MAX(candle_timestamp) AS latest_ts
@@ -120,7 +91,6 @@ async function getLatestCandleTs(symbol, exchange = 'NSE') {
   return result.rows[0]?.latest_ts ? Number(result.rows[0].latest_ts) : null;
 }
 
-// ── Candle count for a symbol ─────────────────────────────────────────────────
 async function getCandleCount(symbol, exchange = 'NSE') {
   const result = await pool.query(
     `SELECT COUNT(*) AS cnt
@@ -131,7 +101,6 @@ async function getCandleCount(symbol, exchange = 'NSE') {
   return Number(result.rows[0]?.cnt || 0);
 }
 
-// ── Update sync status ────────────────────────────────────────────────────────
 async function updateSyncStatus(symbol, exchange = 'NSE', update) {
   await pool.query(
     `INSERT INTO candle_sync_status
@@ -171,7 +140,6 @@ async function updateSyncStatus(symbol, exchange = 'NSE', update) {
   );
 }
 
-// ── Get sync status for one or all symbols ────────────────────────────────────
 async function getSyncStatus(symbol) {
   if (symbol) {
     const result = await pool.query(

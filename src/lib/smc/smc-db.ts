@@ -156,7 +156,6 @@ export async function getSMCSignals(params: {
     rows = local.filter(s => s.trading_date === targetDate);
   }
 
-  // Apply filters
   if (params.timeframe && params.timeframe !== "ALL") {
     rows = rows.filter(r => r.timeframe === params.timeframe);
   }

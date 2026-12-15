@@ -1,15 +1,6 @@
-/**
- * market-structure.ts
- *
- * Smart Money Concepts (SMC) Market Structure Engine:
- * - Swing Highs & Swing Lows (Fractal pivot points)
- * - Break of Structure (BOS): Trend continuation breakout
- * - Change of Character (CHoCH): Trend reversal breakout
- * - Internal & Swing structure tracking
- */
 
 export interface Candle {
-  time: number; // Unix timestamp in seconds
+  time: number;
   open: number;
   high: number;
   low: number;
@@ -34,11 +25,6 @@ export interface StructureSignal {
   candleIndex: number;
 }
 
-/**
- * Identify confirmed swing pivot highs and lows
- * @param candles OHLC array
- * @param length Left & right confirmation bars (e.g., 5 for swing, 3 for internal)
- */
 export function detectSwingPoints(candles: Candle[], length: number = 5): SwingPoint[] {
   const swings: SwingPoint[] = [];
 
@@ -67,9 +53,6 @@ export function detectSwingPoints(candles: Candle[], length: number = 5): SwingP
   return swings;
 }
 
-/**
- * Detect BOS (Break of Structure) and CHoCH (Change of Character)
- */
 export function detectMarketStructure(candles: Candle[], swingLength: number = 5): {
   signals: StructureSignal[];
   swings: SwingPoint[];
@@ -85,7 +68,6 @@ export function detectMarketStructure(candles: Candle[], swingLength: number = 5
   for (let i = swingLength * 2; i < candles.length; i++) {
     const candle = candles[i];
 
-    // Find latest confirmed swings up to this point
     const availableSwings = swings.filter(s => s.index < i);
     const activeHighs = availableSwings.filter(s => s.type === "HIGH" && !s.broken);
     const activeLows = availableSwings.filter(s => s.type === "LOW" && !s.broken);
@@ -93,7 +75,6 @@ export function detectMarketStructure(candles: Candle[], swingLength: number = 5
     const prevHigh = activeHighs.length > 0 ? activeHighs[activeHighs.length - 1] : null;
     const prevLow = activeLows.length > 0 ? activeLows[activeLows.length - 1] : null;
 
-    // Check Bullish Breakout (Candle Close breaks above Swing High)
     if (prevHigh && candle.close > prevHigh.price) {
       prevHigh.broken = true;
       const isReversal = trend === "BEARISH";
@@ -108,7 +89,6 @@ export function detectMarketStructure(candles: Candle[], swingLength: number = 5
       trend = "BULLISH";
     }
 
-    // Check Bearish Breakdown (Candle Close breaks below Swing Low)
     if (prevLow && candle.close < prevLow.price) {
       prevLow.broken = true;
       const isReversal = trend === "BULLISH";

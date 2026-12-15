@@ -60,7 +60,7 @@ function ThreeDCard({ title, description, icon, tag, items, accent, index }: Car
           ? "0 20px 60px rgba(0,0,0,0.25)"
           : "0 4px 24px rgba(0,0,0,0.12)",
         backdropFilter: "blur(16px)",
-        opacity: 0, // GSAP will animate this
+        opacity: 0,
       }}
     >
       

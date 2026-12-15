@@ -50,7 +50,6 @@ export async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_signals_date ON signals_history(candle_date);
     `;
 
-    // Scanner cache table (previously created inline in API handlers)
     await sql`
       CREATE TABLE IF NOT EXISTS scanner_cache (
         id SERIAL PRIMARY KEY,
@@ -62,7 +61,6 @@ export async function initDatabase() {
       );
     `;
 
-    // ── 15-minute candle storage ──────────────────────────────────────────────
     await sql`
       CREATE TABLE IF NOT EXISTS candles_15m (
         id                BIGSERIAL PRIMARY KEY,
@@ -93,7 +91,6 @@ export async function initDatabase() {
         ON candles_15m (candle_timestamp);
     `;
 
-    // ── Sync status table ─────────────────────────────────────────────────────
     await sql`
       CREATE TABLE IF NOT EXISTS candle_sync_status (
         id                      SERIAL      PRIMARY KEY,
@@ -114,7 +111,6 @@ export async function initDatabase() {
       );
     `;
     
-    // ── Initialize New Trick (Chartink Gap Scanner) tables ──────────────────
     await initNewTrickDB();
 
     console.log('Database initialized successfully!');

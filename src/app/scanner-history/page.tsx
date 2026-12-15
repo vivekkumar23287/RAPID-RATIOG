@@ -29,7 +29,6 @@ export default function ScannerHistoryPage() {
   const [earliestDate, setEarliestDate] = useState<string | null>(null);
   const [latestDate, setLatestDate] = useState<string | null>(null);
 
-  // All Tricks selected by default
   const [selectedTricks, setSelectedTricks] = useState<number[]>([1, 2, 3]);
   const [showTricksDropdown, setShowTricksDropdown] = useState<boolean>(false);
 
@@ -320,7 +319,6 @@ export default function ScannerHistoryPage() {
           fontFamily: "Satoshi, sans-serif",
         }}
       >
-        {/* Page Title & Available Range */}
         <div style={{ marginBottom: "22px" }}>
           <h1
             style={{
@@ -342,7 +340,6 @@ export default function ScannerHistoryPage() {
           </p>
         </div>
 
-        {/* Filter & Load Card */}
         <div
           style={{
             background: "#FFFFFF",
@@ -419,7 +416,6 @@ export default function ScannerHistoryPage() {
             />
           </label>
 
-          {/* Multi-Select Tricks Dropdown */}
           <div style={{ position: "relative" }}>
             <button
               type="button"
@@ -551,7 +547,6 @@ export default function ScannerHistoryPage() {
           </div>
         )}
 
-        {/* Historical Data Preview Card */}
         <div
           style={{
             background: "#FFFFFF",
@@ -561,7 +556,6 @@ export default function ScannerHistoryPage() {
             overflow: "hidden",
           }}
         >
-          {/* Preview Toolbar */}
           <div
             style={{
               padding: "14px 20px",
@@ -687,7 +681,6 @@ export default function ScannerHistoryPage() {
             </div>
           </div>
 
-          {/* Grouped Editable Tables */}
           {!hasLoadedOnce && previewRows.length === 0 ? (
             <div style={{ padding: "40px 20px", textAlign: "center", color: "#64748B", fontSize: "13px" }}>
               Select your date range and tricks above, then click <strong>Load History</strong> to preview and edit records.
@@ -851,7 +844,6 @@ export default function ScannerHistoryPage() {
             </div>
           )}
 
-          {/* Bottom Export Bar */}
           <div
             style={{
               padding: "16px 20px",

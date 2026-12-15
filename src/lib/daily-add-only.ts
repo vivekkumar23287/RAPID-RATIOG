@@ -6,9 +6,6 @@ export interface DailyCompanyRecord {
   trading_date?: string;
 }
 
-/**
- * Normalize NSE symbol for deduplication and add-only comparison.
- */
 export function normalizeDailySymbol(symbol: string): string {
   return String(symbol || "")
     .trim()
@@ -17,13 +14,6 @@ export function normalizeDailySymbol(symbol: string): string {
     .replace(/\.NS$/, "");
 }
 
-/**
- * Daily Add-Only Merge:
- * - Preserves ALL companies already detected earlier on the same `tradingDate`.
- * - Adds only NEW companies whose normalized `nse_symbol` is not yet in `existing`.
- * - Never removes previously detected companies during the same trading day.
- * - Never creates duplicates.
- */
 export function mergeAddOnlyCompanies<T extends DailyCompanyRecord>(
   existing: T[],
   incoming: T[],
@@ -52,12 +42,6 @@ export function mergeAddOnlyCompanies<T extends DailyCompanyRecord>(
   return merged;
 }
 
-/**
- * Determine if a daily 9:15 AM IST reset is required:
- * - Never resets on weekends or NSE holidays.
- * - Resets on active NSE trading days at/after 9:15 AM IST if `storedTradingDate !== currentTradingDate`.
- * - Also handles catch-up reset if backend was offline at 9:15 AM.
- */
 export function shouldResetForNewTradingDay(
   storedTradingDate: string | null | undefined,
   now: Date = new Date()

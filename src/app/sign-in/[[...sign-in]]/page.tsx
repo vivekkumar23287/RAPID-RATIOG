@@ -13,7 +13,6 @@ export default function SignInPage() {
         overflow: "hidden",
       }}
     >
-      {/* Background decoration */}
       <div
         style={{
           position: "absolute",

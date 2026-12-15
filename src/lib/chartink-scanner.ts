@@ -50,11 +50,9 @@ export interface ChartinkScanResult {
   httpStatus?: number;
 }
 
-// Chartink Watchlist ID for Futures segment is 33489
 export const CHARTINK_CLAUSE_GAP_UP = "( {33489} ( [=1] 15 minute low > 1 day ago high ) )";
 export const CHARTINK_CLAUSE_GAP_DOWN = "( {33489} ( [=1] 15 minute high < 1 day ago low ) )";
 
-// Trick 2 — Four Independent Scanner Configurations (Futures segment 33489)
 export interface Trick2ScannerConfig {
   id: "bullish15m" | "bearish15m" | "bullish1h" | "bearish1h";
   name: string;
@@ -127,7 +125,6 @@ export const CHARTINK_CLAUSE_3C_15M_BEARISH = trick2Scanners.bearish15m.clause;
 export const CHARTINK_CLAUSE_3C_1H_BULLISH = trick2Scanners.bullish1h.clause;
 export const CHARTINK_CLAUSE_3C_1H_BEARISH = trick2Scanners.bearish1h.clause;
 
-// Cached session state with 5-minute TTL to eliminate redundant homepage fetches
 interface CachedSession {
   csrfToken: string;
   cookies: string;
@@ -135,9 +132,6 @@ interface CachedSession {
 }
 let cachedSession: CachedSession | null = null;
 
-/**
- * Fetch or reuse CSRF token and session cookies from Chartink
- */
 export async function getChartinkSession(forceFresh = false): Promise<{ csrfToken: string; cookies: string } | null> {
   const now = Date.now();
   if (!forceFresh && cachedSession && cachedSession.expiresAt > now) {
@@ -185,7 +179,6 @@ export async function getChartinkSession(forceFresh = false): Promise<{ csrfToke
       .filter(Boolean)
       .join("; ");
 
-    // Cache session for 5 minutes
     cachedSession = {
       csrfToken,
       cookies: cookieString,
@@ -200,9 +193,6 @@ export async function getChartinkSession(forceFresh = false): Promise<{ csrfToke
   }
 }
 
-/**
- * Query Chartink screener endpoint with a specific scan clause
- */
 export async function queryChartinkScreener(
   clause: string,
   session?: { csrfToken: string; cookies: string } | null
@@ -243,9 +233,6 @@ export async function queryChartinkScreener(
   }
 }
 
-/**
- * Run Trick 1 (Gap Up & Down) concurrent scan
- */
 export async function runFullChartinkScan(options: {
   isScheduled?: boolean;
   targetDate?: string;
@@ -397,13 +384,6 @@ export async function runFullChartinkScan(options: {
   };
 }
 
-/**
- * Run Trick 2 (3-Candle Gap) by executing four separate Chartink scanners in exact sequence:
- * Step 1: Scanner 1 — 15-Minute Bullish
- * Step 2: Scanner 2 — 15-Minute Bearish
- * Step 3: Scanner 3 — 1-Hour Bullish
- * Step 4: Scanner 4 — 1-Hour Bearish
- */
 export async function run3CGapScan(options: {
   targetDate?: string;
   timeframe?: "15m" | "1h" | "ALL";
@@ -454,7 +434,6 @@ export async function run3CGapScan(options: {
 
       resetDaily3CSnapshotIfNeeded();
 
-      // Only reuse previous snapshot if it belongs to the SAME trading date; fall back to DB if local cache is missing
       const rawPrev = loadCurrent3CSnapshot();
       let prevSnapshot = rawPrev && rawPrev.tradingDate === tradingDate ? rawPrev : null;
       if (!prevSnapshot) {
@@ -509,7 +488,6 @@ export async function run3CGapScan(options: {
 
       const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-      // Helper with automatic retry on token/cookie expiry or transient network failures
       const executeScanner = async (
         scannerName: string,
         clause: string
@@ -540,7 +518,6 @@ export async function run3CGapScan(options: {
         }
       };
 
-      // Step 1: Execute Scanner 1 — 15-Minute Bullish on Chartink (all single-stock NSE Futures, excluding index futures)
       const res15Up = await executeScanner(
         trick2Scanners.bullish15m.name,
         trick2Scanners.bullish15m.clause
@@ -553,14 +530,11 @@ export async function run3CGapScan(options: {
       if (res15Up.success) {
         m15UpStatus = "SUCCESS";
         m15Up = parseAndDedupe(res15Up.data || [], "BULLISH", "15m", true);
-        // Periodically refresh full NSE Futures universe in background
         getNSEFuturesUniverse().catch(() => {});
       } else {
-        // Fallback: scan full ~218-stock NSE single-stock Futures universe via OHLC completed candles
         const universe = await getNSEFuturesUniverse();
         if (universe.length > 0) {
           const ohlcScan = await scanFuturesUniverse15mBullishOHLC(universe);
-          // Require at least 80% of the Futures universe to succeed before atomic replacement
           if (ohlcScan.failedSymbols.length <= Math.floor(universe.length * 0.2)) {
             m15UpStatus = "SUCCESS";
             m15UpError = undefined;
@@ -591,7 +565,6 @@ export async function run3CGapScan(options: {
 
       await delay(250);
 
-      // Step 2: Execute Scanner 2 — 15-Minute Bearish on Chartink (all single-stock NSE Futures, excluding index futures)
       const res15Down = await executeScanner(
         trick2Scanners.bearish15m.name,
         trick2Scanners.bearish15m.clause
@@ -633,7 +606,6 @@ export async function run3CGapScan(options: {
 
       await delay(250);
 
-      // Step 3: Execute Scanner 3 — 1-Hour Bullish on Chartink
       const res1hUp = await executeScanner(
         trick2Scanners.bullish1h.name,
         trick2Scanners.bullish1h.clause
@@ -646,7 +618,6 @@ export async function run3CGapScan(options: {
 
       await delay(250);
 
-      // Step 4: Execute Scanner 4 — 1-Hour Bearish on Chartink
       const res1hDown = await executeScanner(
         trick2Scanners.bearish1h.name,
         trick2Scanners.bearish1h.clause
@@ -657,7 +628,6 @@ export async function run3CGapScan(options: {
         ? parseAndDedupe(res1hDown.data || [], "BEARISH", "1h", true)
         : (prevSnapshot?.h1Down || []);
 
-      // If either 1h Chartink scanner failed, run shared 1h OHLC fallback across full NSE Futures universe
       if (!res1hUp.success || !res1hDown.success) {
         const universe = await getNSEFuturesUniverse();
         if (universe.length > 0) {
@@ -730,13 +700,11 @@ export async function run3CGapScan(options: {
         },
       };
 
-      // Daily Add-Only: merge newly detected companies into existing same-day lists (never remove during the day)
       const mergedM15Up = mergeAddOnlyCompanies(prevSnapshot?.m15Up || [], m15Up, tradingDate);
       const mergedM15Down = mergeAddOnlyCompanies(prevSnapshot?.m15Down || [], m15Down, tradingDate);
       const mergedH1Up = mergeAddOnlyCompanies(prevSnapshot?.h1Up || [], h1Up, tradingDate);
       const mergedH1Down = mergeAddOnlyCompanies(prevSnapshot?.h1Down || [], h1Down, tradingDate);
 
-      // Save current active snapshot (Daily Add-Only Matches)
       const currentSnapshot: Trick2SnapshotData = {
         tradingDate,
         updatedAt: new Date().toISOString(),

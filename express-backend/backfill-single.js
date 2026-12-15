@@ -1,7 +1,3 @@
-/**
- * backfill-single.js
- * Backfills a single symbol. Usage: node backfill-single.js NIFTY50
- */
 'use strict';
 require('dotenv').config({ path: '../.env.local' });
 

@@ -5,11 +5,6 @@ import { runSMCScan } from "@/app/api/new-trick/smc/route";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Scheduled cron endpoint for Chartink Gap Up / Down scanner.
- * Expected execution: Monday to Friday at 9:31 AM IST (retry at 9:35, 9:40, 9:45 AM if needed).
- * Protected by secret key CRON_SECRET or WORKER_SECRET.
- */
 export async function GET(req: NextRequest) {
   return handleCronExecution(req);
 }
@@ -33,7 +28,6 @@ async function handleCronExecution(req: NextRequest) {
   const marketTime = getISTMarketTime();
   console.log(`[CRON] Chartink gap scanner triggered at ${marketTime.dateStr} ${marketTime.timeStr} IST`);
 
-  // Skip non-trading days
   if (!marketTime.isTradingDay) {
     return NextResponse.json({
       success: true,
@@ -48,12 +42,10 @@ async function handleCronExecution(req: NextRequest) {
     targetDate: marketTime.dateStr,
   });
 
-  // Also run Trick 2 (3-Candle Gap) scan
   await run3CGapScan({
     targetDate: marketTime.dateStr,
   });
 
-  // Also run Trick 3 (Smart Money Concepts) scan
   try {
     await runSMCScan();
   } catch (err: any) {

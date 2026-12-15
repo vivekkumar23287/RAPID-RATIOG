@@ -144,7 +144,7 @@ export default function HeroNew() {
         className="hn-mock-candle"
         style={{
           position: "absolute",
-          left: -9999, // Positioned offscreen until animated by draw loop
+          left: -9999,
           top: -9999,
           zIndex: 2,
           width: 320,
@@ -384,10 +384,10 @@ function CandlestickChart({ candleRefs }: { candleRefs: CandleRefs }) {
     
     
     const buildWaypoints = (vw: number, vh: number) => [
-      { x: vw + 30, y: vh * 0.59 },       // Start at 59% height (extreme right)
-      { x: vw * 0.66, y: vh * 0.42 },      // Curve 1: Peak rising up to 42% height (at 66% width)
-      { x: vw * 0.33, y: vh * 0.72 },      // Curve 2: Trough dipping to 72% height (at 33% width)
-      { x: -30, y: vh * 0.88 },            // End at 88% height (extreme left)
+      { x: vw + 30, y: vh * 0.59 },
+      { x: vw * 0.66, y: vh * 0.42 },
+      { x: vw * 0.33, y: vh * 0.72 },
+      { x: -30, y: vh * 0.88 },
     ];
     let waypoints = buildWaypoints(w, h);
 

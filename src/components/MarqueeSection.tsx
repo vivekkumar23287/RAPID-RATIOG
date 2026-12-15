@@ -29,7 +29,7 @@ export default function MarqueeSection() {
             trigger: section,
             start: "top bottom",
             end: "bottom top",
-            scrub: 2.5,       // very smooth, luxury slow coupling
+            scrub: 2.5,
             invalidateOnRefresh: true,
           },
         }

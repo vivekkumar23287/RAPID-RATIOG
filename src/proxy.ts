@@ -1,16 +1,13 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-// Public routes: Landing page, auth pages, and public market data APIs.
-// Protected pages (/new-trick) and authenticated endpoints (/api/history/*) require login.
 const isPublicRoute = createRouteMatcher([
-  "/",              // Landing / home page
-  "/robots.txt",    // Search engine crawler directives
-  "/sitemap.xml",   // Search engine sitemap
-  "/sign-in(.*)",   // Clerk sign-in (all sub-paths)
-  "/sign-up(.*)",   // Clerk sign-up (all sub-paths)
-  "/prices(.*)",    // Prices page — public
-  "/stock(.*)",     // Stock chart page — public
-  // Public data APIs — market data, no user-specific content
+  "/",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/sign-in(.*)",
+  "/sign-up(.*)",
+  "/prices(.*)",
+  "/stock(.*)",
   "/api/batch-prices(.*)",
   "/api/stock-data(.*)",
   "/api/candles(.*)",
@@ -21,7 +18,6 @@ const isPublicRoute = createRouteMatcher([
 
 export const proxy = clerkMiddleware(async (auth, req) => {
   if (!isPublicRoute(req)) {
-    // Throws and redirects to sign-in if the user is not authenticated
     await auth.protect();
   }
 });

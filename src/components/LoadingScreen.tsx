@@ -52,9 +52,7 @@ export default function LoadingScreen() {
     safeSetTimeout(() => setPhase(3), 600);
 
     const checkComplete = () => {
-      // Complete only when critical page content/data is ready AND minimum time has elapsed
       if (resourcesLoaded && appDataLoaded && minTimePassed) {
-        // Fast fill progress to 100%
         const fill = safeSetInterval(() => {
           current = Math.min(current + 15, 100);
           setProgress(Math.round(current));
@@ -70,19 +68,16 @@ export default function LoadingScreen() {
       }
     };
 
-    // Complete quickly after initial paint so LCP is never blocked by background API calls
     safeSetTimeout(() => {
       appDataLoaded = true;
       checkComplete();
     }, 150);
 
-    // Minimum display time kept minimal to avoid delaying LCP
     safeSetTimeout(() => {
       minTimePassed = true;
       checkComplete();
     }, 120);
 
-    // Natural progress counter while waiting
     safeSetInterval(() => {
       const elapsed = Date.now() - startTime;
       const t = Math.min(elapsed / 1200, 1);
@@ -102,13 +97,11 @@ export default function LoadingScreen() {
       window.addEventListener("load", onLoad);
     }
 
-    // Subscribe to critical application & data readiness
     const unregisterAppReady = onAppReady(() => {
       appDataLoaded = true;
       checkComplete();
     });
 
-    // Safety timeout: never block the user longer than 2200ms regardless of slow third parties
     safeSetTimeout(() => {
       resourcesLoaded = true;
       appDataLoaded = true;

@@ -1,7 +1,3 @@
-// scanner.js — 15-Minute Candlestick Pattern Scanner
-// Implements:
-//   1. 3-Candle Bullish Breakout Confirmation Strategy (for ALL NSE stocks & Nifty 50)
-//   2. Open = High and Open = Low Signals (15-min)
 
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
@@ -12,31 +8,14 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
-/**
- * 3-CANDLE GAP STRATEGY LOGIC:
- * 1. Bullish 3-Candle Gap:
- *    - Candle 1: Green (c1.close > c1.open)
- *    - Candle 2: Any (bullish, bearish, or doji)
- *    - Candle 3: Green (c3.close > c3.open)
- *    - Gap: c3.low > c1.high (Gap Points = c3.low - c1.high)
- *    - Pattern Type: BULLISH 3-CANDLE GAP
- * 2. Bearish 3-Candle Gap:
- *    - Candle 1: Red (c1.close < c1.open)
- *    - Candle 2: Any (bullish, bearish, or doji)
- *    - Candle 3: Red (c3.close < c3.open)
- *    - Gap: c3.high < c1.low (Gap Points = c1.low - c3.high)
- *    - Pattern Type: BEARISH 3-CANDLE GAP
- */
 function check3CandleGap(quotes) {
   if (!quotes || quotes.length < 3) return null;
 
-  // quotes are completed 15-minute candles sorted ascending by timestamp
   for (let i = quotes.length - 3; i >= 0; i--) {
     const c1 = quotes[i];
     const c2 = quotes[i + 1];
     const c3 = quotes[i + 2];
 
-    // Must be on the same trading day (if dateStr available)
     if (c1.dateStr && c2.dateStr && c3.dateStr) {
       if (c1.dateStr !== c2.dateStr || c2.dateStr !== c3.dateStr) continue;
     }
@@ -95,9 +74,6 @@ function check3CandleGap(quotes) {
 async function scanStocks(importedCandles) {
   const newSignals = [];
 
-  // =========================================================================
-  // 1. Scan EVERY stock (including NIFTY50 & BTC) for 3-Candle Gap (Bullish & Bearish)
-  // =========================================================================
   console.log('[SCANNER] Scanning all stocks for 3-Candle Gap setup (Bullish & Bearish)...');
   let gapCount = 0;
 
@@ -137,11 +113,6 @@ async function scanStocks(importedCandles) {
 
   console.log(`[SCANNER] Found ${gapCount} 3-Candle Gap setups`);
 
-  // =========================================================================
-  // 2. Scan stocks for 15-Min Open = High / Open = Low Signals (Trick 4)
-  // Trick 4 is strictly implemented for only 7 assets:
-  // Apollo Hospitals, Bajaj Auto, Eicher Motors, Maruti Suzuki, UltraTech Cement, Nifty 50, BTC
-  // =========================================================================
   console.log('[SCANNER] Scanning stocks for O=H / O=L signals (Trick 4 - 7 target assets)...');
   let signalCount = 0;
 
@@ -165,10 +136,8 @@ async function scanStocks(importedCandles) {
       const { quotes, name } = data;
       if (!quotes || quotes.length === 0) continue;
 
-      // Identify the latest trading date present in the quotes
       const latestDateStr = quotes[quotes.length - 1].dateStr;
 
-      // Scan all candles for the trading day between 9:15 AM and 3:30 PM IST
       const sessionCandles = quotes.filter(c => {
         if (c.dateStr !== latestDateStr) return false;
         const { hours, minutes } = getISTHourMinute(c.timestamp);
@@ -182,13 +151,10 @@ async function scanStocks(importedCandles) {
         let signalType = null;
         let direction = null;
 
-        // RULE 1: If candle HIGH == OPEN → signal = DOWN (Bearish)
-        // Uses floating-point tolerance (< 0.02)
         if (Math.abs(high - open) < 0.02) {
           signalType = 'OPEN = HIGH ↓';
           direction = 'DOWN';
         }
-        // RULE 2: If candle LOW == OPEN → signal = UP (Bullish)
         else if (Math.abs(low - open) < 0.02) {
           signalType = 'OPEN = LOW ↑';
           direction = 'UP';
@@ -223,16 +189,12 @@ async function scanStocks(importedCandles) {
 
   console.log(`[SCANNER] Found ${signalCount} O=H/O=L signals`);
 
-  // =========================================================================
-  // 3. Save unique signals to DB without duplicate inserts
-  // =========================================================================
   const validSavedSignals = [];
   if (newSignals.length > 0) {
     console.log(`[SCANNER] Saving ${newSignals.length} total signals to DB...`);
 
     for (const sig of newSignals) {
       try {
-        // Prevent duplicate signals for the same stock, signal type, and candle
         const existing = await pool.query(
           `SELECT id FROM signals_history 
            WHERE stock_symbol = $1 AND candle_time = $2 AND candle_date = $3 AND signal_type = $4`,

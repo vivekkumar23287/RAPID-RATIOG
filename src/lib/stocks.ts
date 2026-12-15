@@ -5,7 +5,6 @@ export interface StockSymbol {
 }
 
 export const NIFTY_50_STOCKS: StockSymbol[] = [
-  // --- Nifty 50 Official Constituents ---
   { symbol: "ADANIENT",   name: "Adani Enterprises Ltd.",                      sector: "Metals & Mining" },
   { symbol: "ADANIPORTS", name: "Adani Ports and Special Economic Zone Ltd.",  sector: "Services" },
   { symbol: "APOLLOHOSP", name: "Apollo Hospitals Enterprise Ltd.",            sector: "Healthcare" },
@@ -56,7 +55,6 @@ export const NIFTY_50_STOCKS: StockSymbol[] = [
   { symbol: "TRENT",      name: "Trent Ltd.",                                  sector: "Consumer Durables" },
   { symbol: "ULTRACEMCO", name: "UltraTech Cement Ltd.",                       sector: "Construction Materials" },
   { symbol: "WIPRO",      name: "Wipro Ltd.",                                  sector: "Technology" },
-  // --- Extras (non-Nifty 50 stocks) ---
   { symbol: "NIFTY50",    name: "Nifty 50 Index",                               sector: "Index" },
   { symbol: "BTC",        name: "Bitcoin",                                     sector: "Cryptocurrency" },
 ];

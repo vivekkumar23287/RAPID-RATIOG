@@ -18,12 +18,10 @@ interface CompanyItem {
 }
 
 export default function NewTrickPage() {
-  // Trick 1: Gap Up & Gap Down
   const [gapUps, setGapUps] = useState<CompanyItem[]>([]);
   const [gapDowns, setGapDowns] = useState<CompanyItem[]>([]);
   const [isPendingT1, setIsPendingT1] = useState(false);
 
-  // Trick 2: 3-Candle Gap (15m & 1h)
   const [m15Up, setM15Up] = useState<CompanyItem[]>([]);
   const [m15Down, setM15Down] = useState<CompanyItem[]>([]);
   const [h1Up, setH1Up] = useState<CompanyItem[]>([]);
@@ -43,7 +41,6 @@ export default function NewTrickPage() {
   const [nextExpectedScanIST, setNextExpectedScanIST] = useState<string>("");
   const [missedScanWarning, setMissedScanWarning] = useState<string | null>(null);
 
-  // Trick 3: Multi-Timeframe RSI(23) > 60
   const [t3Rsi5m, setT3Rsi5m] = useState<CompanyItem[]>([]);
   const [t3Rsi15m, setT3Rsi15m] = useState<CompanyItem[]>([]);
   const [t3Rsi30m, setT3Rsi30m] = useState<CompanyItem[]>([]);
@@ -70,7 +67,6 @@ export default function NewTrickPage() {
     return out;
   };
 
-  // Load initial cached results
   const loadInitialData = useCallback(async () => {
     try {
       const res = await fetch("/api/new-trick/results", { cache: "no-store" });
@@ -112,7 +108,6 @@ export default function NewTrickPage() {
   useEffect(() => {
     loadInitialData();
 
-    // Background interval check every 15 seconds for automatic refresh after backend scan completion
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && !document.hidden) {
         fetch("/api/new-trick/results", { cache: "no-store" })
@@ -172,7 +167,6 @@ export default function NewTrickPage() {
     }
   }, [applyTrick3Response]);
 
-  // Initial Trick 3 load + read-only display poll for backend-saved results
   useEffect(() => {
     loadTrick3Data(false);
     const t3Interval = setInterval(() => {
@@ -183,7 +177,6 @@ export default function NewTrickPage() {
     return () => clearInterval(t3Interval);
   }, [loadTrick3Data]);
 
-  // Smart refresh handler: checks Trick 1 first, then refreshes outdated Trick 2 scanners
   const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -250,8 +243,6 @@ export default function NewTrickPage() {
     }
   };
 
-  // Prioritize companies common between 15m and 1h of the same direction at the top of each box.
-  // Only mark/sort as common when both scanners have fresh, non-stale, non-failed data.
   const bullish15mFresh =
     m15UpStatus !== "STALE" && m15UpStatus !== "FAILED" && m15Up.length > 0;
   const bullish1hFresh =
@@ -272,7 +263,6 @@ export default function NewTrickPage() {
   const sortedM15Down = prioritizeCommonStocks(m15Down, h1Down, bearish15mFresh && bearish1hFresh);
   const sortedH1Down = prioritizeCommonStocks(h1Down, m15Down, bearish15mFresh && bearish1hFresh);
 
-  // Trick 3: compute common timeframe counts (2/4, 3/4, 4/4) and sort
   const t3Counts = buildTrick3TimeframeCounts({
     rsi5m: t3Rsi5m,
     rsi15m: t3Rsi15m,
@@ -284,7 +274,6 @@ export default function NewTrickPage() {
   const sortedT3Rsi30m = prioritizeTrick3CommonStocks(t3Rsi30m, t3Counts);
   const sortedT3Rsi1h = prioritizeTrick3CommonStocks(t3Rsi1h, t3Counts);
 
-  // Reusable compact table component styled with the Tricks page white theme
   const renderTableSection = (
     title: string,
     items: Array<CompanyItem & { isCommon?: boolean; timeframeCount?: number }>,
@@ -309,7 +298,6 @@ export default function NewTrickPage() {
         flexDirection: "column",
       }}
     >
-      {/* Table Header: Category Title and Count */}
       <div
         style={{
           padding: "10px 16px",
@@ -385,7 +373,6 @@ export default function NewTrickPage() {
         </div>
       </div>
 
-      {/* Column Sub-header: Company Name (left) | Code (right) */}
       <div
         style={{
           display: "flex",
@@ -405,7 +392,6 @@ export default function NewTrickPage() {
         <span>Code</span>
       </div>
 
-      {/* Rows List */}
       <div style={{ maxHeight: "380px", overflowY: "auto" }}>
         {loading ? (
           <div style={{ padding: "28px 16px", textAlign: "center", color: "#94A3B8", fontSize: "12px" }}>
@@ -447,7 +433,6 @@ export default function NewTrickPage() {
                 onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = rowHoverBg)}
                 onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = rowBg)}
               >
-                {/* Left: Company Name */}
                 <span
                   style={{
                     fontSize: "12.5px",
@@ -463,7 +448,6 @@ export default function NewTrickPage() {
                   {item.company_name}
                 </span>
 
-                {/* Right: NSE Symbol / Code */}
                 <span
                   style={{
                     fontSize: "12px",
@@ -487,7 +471,6 @@ export default function NewTrickPage() {
       <Navbar />
 
       <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "90px 20px 60px" }}>
-        {/* Top Header Row: Title & Single Refresh Action (positioned cleanly below fixed 64px Navbar) */}
         <div
           style={{
             display: "flex",
@@ -506,7 +489,6 @@ export default function NewTrickPage() {
             </h1>
           </div>
 
-          {/* Smart Refresh Data Button and IST Timestamp */}
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "flex-end" }}>
             {refreshStatus && (
               <span
@@ -562,7 +544,6 @@ export default function NewTrickPage() {
           </div>
         </div>
 
-        {/* Backend Scan Timestamps & Schedule Status Strip */}
         <div
           style={{
             display: "flex",
@@ -619,9 +600,6 @@ export default function NewTrickPage() {
           </div>
         )}
 
-        {/* ═══════════════════════════════════════════════════════════════════ */}
-        {/* STRATEGY 1: TRICK 1 — GAP UP & DOWN */}
-        {/* ═══════════════════════════════════════════════════════════════════ */}
         <div style={{ marginBottom: "36px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "#0F2044", margin: 0 }}>
@@ -653,9 +631,6 @@ export default function NewTrickPage() {
           </div>
         </div>
 
-        {/* ═══════════════════════════════════════════════════════════════════ */}
-        {/* STRATEGY 2: TRICK 2 — 3-CANDLE GAP */}
-        {/* ═══════════════════════════════════════════════════════════════════ */}
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "#0F2044", margin: 0 }}>
@@ -710,9 +685,6 @@ export default function NewTrickPage() {
           </div>
         </div>
 
-        {/* ═══════════════════════════════════════════════════════════════════ */}
-        {/* STRATEGY 3: TRICK 3 — RSI(23) > 60 MULTI-TIMEFRAME */}
-        {/* ═══════════════════════════════════════════════════════════════════ */}
         <div style={{ marginBottom: "28px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "#0F2044", margin: 0 }}>

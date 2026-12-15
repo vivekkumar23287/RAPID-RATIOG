@@ -21,13 +21,10 @@ export const INDEX_FUTURES_SYMBOLS = new Set([
 ]);
 
 const UNIVERSE_FILE = path.resolve(process.cwd(), "data", "nse_futures_universe.json");
-const UNIVERSE_TTL_MS = 6 * 60 * 60 * 1000; // Refresh every 6 hours
+const UNIVERSE_TTL_MS = 6 * 60 * 60 * 1000;
 
 let memoryUniverse: { updatedAt: number; symbols: FuturesStockItem[] } | null = null;
 
-/**
- * Normalize NSE symbol between Chartink and market-data providers (e.g. Yahoo Finance)
- */
 export function normalizeNseSymbol(raw: string): string {
   return (raw || "")
     .trim()
@@ -49,10 +46,6 @@ export function isSingleStockFuture(symbol: string): boolean {
   return true;
 }
 
-/**
- * Fetch current NSE single-stock Futures universe from Chartink's {33489} Futures segment,
- * excluding index futures, expired contracts, and duplicates.
- */
 async function fetchFuturesUniverseFromChartink(): Promise<FuturesStockItem[]> {
   const home = await fetch("https://chartink.com/screener", {
     headers: {
@@ -103,17 +96,12 @@ async function fetchFuturesUniverseFromChartink(): Promise<FuturesStockItem[]> {
   return universe;
 }
 
-/**
- * Retrieve and maintain the full NSE single-stock Futures symbol universe (~200+ stocks).
- * Refreshes periodically to reflect NSE F&O additions/removals.
- */
 export async function getNSEFuturesUniverse(forceRefresh = false): Promise<FuturesStockItem[]> {
   const now = Date.now();
   if (!forceRefresh && memoryUniverse && now - memoryUniverse.updatedAt < UNIVERSE_TTL_MS) {
     return memoryUniverse.symbols;
   }
 
-  // Try disk cache if not forcing refresh
   if (!forceRefresh && fs.existsSync(UNIVERSE_FILE)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(UNIVERSE_FILE, "utf8"));
@@ -126,7 +114,6 @@ export async function getNSEFuturesUniverse(forceRefresh = false): Promise<Futur
     } catch (_) {}
   }
 
-  // Refresh from Chartink {33489} Futures segment
   try {
     const symbols = await fetchFuturesUniverseFromChartink();
     if (symbols.length > 50) {
@@ -142,7 +129,6 @@ export async function getNSEFuturesUniverse(forceRefresh = false): Promise<Futur
     console.warn("[NSE-FUTURES-UNIVERSE] Live refresh failed:", err.message);
   }
 
-  // Fallback to stale disk cache if live refresh failed
   if (fs.existsSync(UNIVERSE_FILE)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(UNIVERSE_FILE, "utf8"));

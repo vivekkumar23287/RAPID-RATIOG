@@ -8,7 +8,6 @@ import { fetchStockDataCached, getFromCache } from "@/lib/data-cache";
 import SMCOverlay, { SMCSettings } from "@/components/SMCOverlay";
 
 const DISPLAY_NAMES: Record<string, string> = {
-  // --- Nifty 50 Official Constituents ---
   ADANIENT: "Adani Enterprises Ltd.",
   ADANIPORTS: "Adani Ports and Special Economic Zone Ltd.",
   APOLLOHOSP: "Apollo Hospitals Enterprise Ltd.",
@@ -59,7 +58,6 @@ const DISPLAY_NAMES: Record<string, string> = {
   TRENT: "Trent Ltd.",
   ULTRACEMCO: "UltraTech Cement Ltd.",
   WIPRO: "Wipro Ltd.",
-  // --- Extras ---
   NIFTY50: "Nifty 50 Index",
   INDIAVIX: "India VIX",
   BTC: "Bitcoin",
@@ -155,13 +153,11 @@ export default function StockChartPage() {
   const rsiSeriesRef = useRef<any>(null);
   const rsiResizeObserverRef = useRef<ResizeObserver | null>(null);
 
-  // Dedicated resizable RSI panel state
   const [rsiPanelHeight, setRsiPanelHeight] = useState(200);
   const [isDraggingRsiDivider, setIsDraggingRsiDivider] = useState(false);
   const rsiDragStartYRef = useRef(0);
   const rsiDragStartHeightRef = useRef(200);
 
-  // TradingView-style top-left values
   const [hoveredRsiPoint, setHoveredRsiPoint] = useState<{ rsi: number; ma: number } | null>(null);
   const [latestRsiPoint, setLatestRsiPoint] = useState<{ rsi: number; ma: number } | null>(null);
   const rsiDataMapRef = useRef<Map<number, { rsi: number; ma: number }>>(new Map());
@@ -221,7 +217,6 @@ export default function StockChartPage() {
 
   const draggingRef = useRef<{ id: string, startX: number, startY: number, initialOffsetX: number, initialOffsetY: number, offsetX: number, offsetY: number } | null>(null);
 
-  // Drag listeners for RSI divider resize
   useEffect(() => {
     if (!isDraggingRsiDivider) return;
 
@@ -401,7 +396,7 @@ export default function StockChartPage() {
           price: price,
           color: color,
           lineWidth: width,
-          lineStyle: 0, // 0 is Solid
+          lineStyle: 0,
           axisLabelVisible: true,
           title: isSelected ? 'Selected' : 'H-Line',
         });
@@ -557,7 +552,6 @@ export default function StockChartPage() {
 
     const result: RsiSeriesPoint[] = [];
 
-    // Warm-up candles: whitespace data (preserves identical array length and index alignment)
     for (let i = 0; i < period; i++) {
       result.push({ time: data[i].time });
     }
@@ -574,12 +568,10 @@ export default function StockChartPage() {
     let avgGain = gains / period;
     let avgLoss = losses / period;
 
-    // First RSI value at index = period (corresponds to candle period)
     const rs0 = avgLoss === 0 ? 100 : avgGain / avgLoss;
     const rsi0 = avgLoss === 0 ? 100 : 100 - (100 / (1 + rs0));
     result.push({ time: data[period].time, value: Number(rsi0.toFixed(2)) });
 
-    // Subsequent values using Wilder's smoothed moving average
     for (let i = period + 1; i < data.length; i++) {
       const diff = data[i].close - data[i - 1].close;
       avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
@@ -801,7 +793,6 @@ export default function StockChartPage() {
       const rsiData = calculateRSI(data, indicatorSettings.rsi.period);
       const smoothedMAData = calculateRSISMA(rsiData, indicatorSettings.rsi.period, indicatorSettings.rsi.smoothingLength);
 
-      // Populate lookup map and latest point for top-left header
       const dataMap = new Map<number, { rsi: number; ma: number }>();
       for (let i = indicatorSettings.rsi.period; i < rsiData.length; i++) {
         if (rsiData[i].value !== undefined) {
@@ -890,12 +881,11 @@ export default function StockChartPage() {
             autoscaleInfoProvider,
           });
 
-          // Reference levels: 70, 60, 50, 30
           const upperLine = rsiSeries.createPriceLine({
             price: indicatorSettings.rsi.upperLimit || 70,
             color: "#7E57C2",
             lineWidth: 1,
-            lineStyle: 2, // Dashed
+            lineStyle: 2,
             axisLabelVisible: true,
             title: `OB 70`,
           });
@@ -904,7 +894,7 @@ export default function StockChartPage() {
             price: indicatorSettings.rsi.bullLimit || 60,
             color: "#EAB308",
             lineWidth: 1,
-            lineStyle: 2, // Dashed
+            lineStyle: 2,
             axisLabelVisible: true,
             title: `BULL 60`,
           });
@@ -913,7 +903,7 @@ export default function StockChartPage() {
             price: indicatorSettings.rsi.middleLimit || 50,
             color: "#94A3B8",
             lineWidth: 1,
-            lineStyle: 1, // Dotted
+            lineStyle: 1,
             axisLabelVisible: true,
             title: `50`,
           });
@@ -922,7 +912,7 @@ export default function StockChartPage() {
             price: indicatorSettings.rsi.lowerLimit || 30,
             color: "#7E57C2",
             lineWidth: 1,
-            lineStyle: 2, // Dashed
+            lineStyle: 2,
             axisLabelVisible: true,
             title: `OS 30`,
           });
@@ -963,7 +953,6 @@ export default function StockChartPage() {
             maSeries.applyOptions({ color: indicatorSettings.rsi.maColor || "#FF9800" });
           }
 
-          // Update limit line prices and titles dynamically
           const bullLine = (rsiChartRef.current as any).bullLine;
           const upperLine = (rsiChartRef.current as any).upperLine;
           const midLine = (rsiChartRef.current as any).midLine;
@@ -1010,17 +999,14 @@ export default function StockChartPage() {
   }, [chartReady, stockData, indicatorSettings]);
 
 
-  // ── Bidirectional sync: scroll/zoom + crosshair ──
   useEffect(() => {
     if (!chartRef.current || !rsiChartRef.current || !candleSeriesRef.current || !rsiSeriesRef.current) return;
 
-    // Capture references that are valid RIGHT NOW.
     const mainChart = chartRef.current;
     const rsiChart = rsiChartRef.current;
     const mainSeries = candleSeriesRef.current;
     const rsiSeries = rsiSeriesRef.current;
 
-    // ── 1. Scroll / Zoom sync ──────────────────────────
     const syncRsiRange = () => {
       if (isSyncingRef.current) return;
       isSyncingRef.current = true;
@@ -1044,7 +1030,6 @@ export default function StockChartPage() {
     mainChart.timeScale().subscribeVisibleLogicalRangeChange(syncRsiRange);
     rsiChart.timeScale().subscribeVisibleLogicalRangeChange(syncMainRange);
 
-    // ── 2. Crosshair sync ──────────────────────────────
     const syncCrosshairToRsi = (param: any) => {
       try {
         if (!param || !param.point || !param.time) {
@@ -1052,7 +1037,6 @@ export default function StockChartPage() {
           setHoveredRsiPoint(null);
           return;
         }
-        // Price value of 50 keeps the horizontal crosshair at midpoint (RSI range 0-100)
         rsiChart.setCrosshairPosition(50, param.time, rsiSeries);
 
         const timeKey = typeof param.time === 'number' ? param.time : (param.time as any)?.timestamp || 0;
@@ -1072,7 +1056,6 @@ export default function StockChartPage() {
           setHoveredRsiPoint(null);
           return;
         }
-        // Use coordinateToPrice at chart center to get a valid price on the main series
         const chartHeight = mainChart.chartElement()?.clientHeight || 400;
         const price = mainSeries.coordinateToPrice(chartHeight / 2);
         mainChart.setCrosshairPosition(price ?? 0, param.time, mainSeries);
@@ -1090,13 +1073,11 @@ export default function StockChartPage() {
     mainChart.subscribeCrosshairMove(syncCrosshairToRsi);
     rsiChart.subscribeCrosshairMove(syncCrosshairToMain);
 
-    // ── 3. Initial range sync: match RSI to main chart ──
     try {
       const currentRange = mainChart.timeScale().getVisibleLogicalRange();
       if (currentRange) rsiChart.timeScale().setVisibleLogicalRange(currentRange);
     } catch (_) { }
 
-    // ── Cleanup ─────────────────────────────────────────
     return () => {
       try { mainChart.timeScale().unsubscribeVisibleLogicalRangeChange(syncRsiRange); } catch (_) { }
       try { rsiChart.timeScale().unsubscribeVisibleLogicalRangeChange(syncMainRange); } catch (_) { }
@@ -1113,7 +1094,6 @@ export default function StockChartPage() {
     const cacheKey = `stock_data_${rawSymbol.toUpperCase()}_${timeframe.range}_${timeframe.interval}_${selectedDate || ""}`;
     const cached = getFromCache<any>(cacheKey, 60000);
 
-    // Immediate display if cached data exists
     if (cached) {
       setStockData(cached);
       setLoading(false);
@@ -1145,7 +1125,6 @@ export default function StockChartPage() {
           liveCandleRef.current = { ...lastCandle };
           candleSeriesRef.current.setData(candles);
 
-          // Synchronously update RSI and RSI-SMA with the exact same candle dataset
           if (indicatorSettings.rsi.enabled && rsiSeriesRef.current) {
             const rsiData = calculateRSI(candles, indicatorSettings.rsi.period);
             const smoothedMAData = calculateRSISMA(rsiData, indicatorSettings.rsi.period, indicatorSettings.rsi.smoothingLength);
@@ -1186,7 +1165,6 @@ export default function StockChartPage() {
         setLoading(false);
       } catch (err: any) {
         if (!isMounted) return;
-        // Don't flash error if we have cached data
         if (!cached) {
           setError(err.message);
         }
@@ -1416,7 +1394,6 @@ export default function StockChartPage() {
           background: "#FFFFFF"
         }}
       >
-        {/* Company Name & Symbol */}
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexShrink: 0 }}>
           <h1
             style={{
@@ -1456,7 +1433,6 @@ export default function StockChartPage() {
             scrollbarWidth: "none"
           }}
         >
-          {/* 1. Timeframe Dropdown */}
           <div style={{ position: "relative", flexShrink: 0 }}>
             <button
               ref={timeframeBtnRef}
@@ -1559,7 +1535,6 @@ export default function StockChartPage() {
 
           <div style={{ width: "1px", height: "20px", background: "#E2E8F0", flexShrink: 0 }} />
 
-          {/* 2. Indicators */}
           <div style={{ position: "relative", flexShrink: 0 }}>
             <button
               ref={indicatorBtnRef}
@@ -1809,7 +1784,6 @@ export default function StockChartPage() {
                     )}
                   </div>
 
-                  {/* Smart Money Concepts (SMC) */}
                   <div style={{ border: "1px solid #E2E8F0", borderRadius: "10px", background: "#F8FAFC", overflow: "hidden" }}>
                     <div
                       style={{
@@ -1965,7 +1939,6 @@ export default function StockChartPage() {
 
             <div style={{ width: "1px", height: "20px", background: "#E2E8F0", flexShrink: 0 }} />
 
-            {/* Drawing Tools */}
             <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
               <button
                 onClick={() => setDrawingMode(drawingMode === 'line' ? null : 'line')}
@@ -2348,7 +2321,6 @@ export default function StockChartPage() {
 
           {indicatorSettings.rsi.enabled && (
             <>
-              {/* Draggable Divider Handle */}
               <div
                 onMouseDown={handleRsiDividerMouseDown}
                 style={{
@@ -2384,7 +2356,6 @@ export default function StockChartPage() {
                 />
               </div>
 
-              {/* Dedicated RSI Panel */}
               <div
                 style={{
                   width: "100%",
@@ -2396,7 +2367,6 @@ export default function StockChartPage() {
                   background: "#FFFFFF",
                 }}
               >
-                {/* TradingView-style top-left indicator header */}
                 <div
                   style={{
                     position: "absolute",
@@ -2604,7 +2574,6 @@ export default function StockChartPage() {
         </div>
       </div>
 
-      {/* Custom Add / Edit Note Modal */}
       {(pendingTextPoint || editingTextId) && (
         <div
           style={{
@@ -2773,7 +2742,6 @@ export default function StockChartPage() {
         </div>
       )}
 
-      {/* Custom Clear Drawings Confirmation Modal */}
       {showClearConfirmModal && (
         <div
           style={{
@@ -2874,7 +2842,6 @@ export default function StockChartPage() {
         </div>
       )}
 
-      {/* Custom New Layout Modal */}
       {showNewLayoutModal && (
         <div
           style={{
@@ -2989,7 +2956,6 @@ export default function StockChartPage() {
         </div>
       )}
 
-      {/* Custom Delete Layout Confirmation Modal */}
       {showDeleteLayoutConfirmModal && (
         <div
           style={{

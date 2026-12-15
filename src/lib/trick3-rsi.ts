@@ -169,12 +169,6 @@ export async function loadTrick3Snapshot(now: Date = new Date()): Promise<Trick3
   };
 }
 
-/**
- * Execute all four Trick 3 Chartink RSI(23) > 60 scanners (5m, 15m, 30m, 1h).
- * - Uses latest-snapshot replacement per timeframe on success.
- * - Preserves previous successful snapshot + marks STALE on Chartink failure.
- * - Persists all detections into `scanner_detection_history`.
- */
 export async function runTrick3RsiScan(options?: {
   forceScan?: boolean;
   now?: Date;
@@ -204,7 +198,6 @@ export async function runTrick3RsiScan(options?: {
       rsi1h: { ...prev.scannerMeta.rsi1h },
     };
 
-    // If not forced and last scan was within 4.5 minutes on same trading date, return cached
     if (!options?.forceScan && prev.tradingDate === targetDate && prev.updatedAt) {
       const ageMs = now.getTime() - new Date(prev.updatedAt).getTime();
       const hasAnySuccess = Object.values(prev.scannerMeta).some((m) => m.status === "SUCCESS");
@@ -266,14 +259,12 @@ export async function runTrick3RsiScan(options?: {
           });
         }
 
-        // Latest-snapshot replacement for this timeframe
         nextData[sc.id] = items;
         nextMeta[sc.id] = {
           status: "SUCCESS",
           lastScannedAtIST: nowIST,
         };
 
-        // Atomically replace this timeframe's live rows in DB
         try {
           await initTrick3DB();
           await sql`
@@ -309,7 +300,6 @@ export async function runTrick3RsiScan(options?: {
           errorDetails: null,
         });
       } catch (err: any) {
-        // Preserve previous successful snapshot and mark STALE (or FAILED if empty)
         const hasPrev = nextData[sc.id].length > 0;
         const failStatus = hasPrev ? "STALE" : "FAILED";
         nextMeta[sc.id] = {

@@ -57,9 +57,6 @@ export const TRICK3_SCANNERS: Array<{
   },
 ];
 
-/**
- * Compute how many distinct timeframes (1..4) each normalized NSE symbol appears in.
- */
 export function buildTrick3TimeframeCounts(lists: {
   rsi5m: Trick3CompanyItem[];
   rsi15m: Trick3CompanyItem[];
@@ -82,15 +79,6 @@ export function buildTrick3TimeframeCounts(lists: {
   return counts;
 }
 
-/**
- * Deduplicate items inside a box, attach `timeframeCount` & `isCommon` (>= 2 timeframes),
- * and sort:
- *   1. timeframeCount === 4
- *   2. timeframeCount === 3
- *   3. timeframeCount === 2
- *   4. timeframeCount === 1
- * With stable alphabetical order by `nse_symbol` within each group.
- */
 export function prioritizeTrick3CommonStocks(
   items: Trick3CompanyItem[],
   timeframeCounts: Map<string, number>
@@ -122,9 +110,6 @@ export function prioritizeTrick3CommonStocks(
   return deduped;
 }
 
-/**
- * Check if `now` is within active NSE trading hours (Mon-Fri, non-holiday, 09:15 - 15:35 IST).
- */
 export function isWithinNSETradingHours(now: Date = new Date()): boolean {
   const info = getISTMarketTime(now);
   if (!info.isTradingDay) return false;

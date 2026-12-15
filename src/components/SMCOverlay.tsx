@@ -72,7 +72,6 @@ export default function SMCOverlay({
         zIndex: 20,
       }}
     >
-        {/* 1. Order Blocks (OB) — soft pastel blue/orange zones (25-35% opacity), no text labels */}
         {settings.orderBlocks &&
           smcData.orderBlocks?.map((ob: any) => {
             const yTop = priceToCoordinate(ob.top);
@@ -99,7 +98,6 @@ export default function SMCOverlay({
             );
           })}
 
-        {/* 2. Fair Value Gaps (FVG) — strong emerald green/crimson red zones (45-55% opacity), no text labels */}
         {settings.fvg &&
           smcData.fvgs?.map((fvg: any) => {
             const yTop = priceToCoordinate(fvg.top);
@@ -127,7 +125,6 @@ export default function SMCOverlay({
             );
           })}
 
-        {/* 3. Market Structure Breakouts (BOS / CHoCH) — structure lines + tiny subtle labels without background boxes */}
         {smcData.structureSignals?.map((sig: any, idx: number) => {
           if (sig.type === "BOS" && !settings.bos) return null;
           if (sig.type === "CHoCH" && !settings.choch) return null;
@@ -167,7 +164,6 @@ export default function SMCOverlay({
           );
         })}
 
-        {/* 4. Liquidity Pools (EQH / EQL) — clean horizontal lines only, no text labels */}
         {settings.liquidity &&
           smcData.liquidity?.map((liq: any) => {
             const y = priceToCoordinate(liq.level);
@@ -192,7 +188,6 @@ export default function SMCOverlay({
             );
           })}
 
-        {/* 5. Premium / Discount Equilibrium Zone */}
         {settings.premiumDiscount && smcData.premiumDiscount && (() => {
           const yEq = priceToCoordinate(smcData.premiumDiscount.equilibrium);
           if (yEq == null) return null;

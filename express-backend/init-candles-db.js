@@ -1,8 +1,3 @@
-/**
- * init-candles-db.js
- * Run once to create the candles_15m and candle_sync_status tables.
- * Usage: node init-candles-db.js
- */
 require('dotenv').config({ path: '../.env.local' });
 const { Pool } = require('pg');
 
@@ -15,7 +10,6 @@ async function initCandlesDB() {
 
     await client.query('BEGIN');
 
-    // ── Main candle storage table ────────────────────────────────────────────
     await client.query(`
       CREATE TABLE IF NOT EXISTS candles_15m (
         id                BIGSERIAL PRIMARY KEY,
@@ -38,7 +32,6 @@ async function initCandlesDB() {
       );
     `);
 
-    // ── Indexes for fast range queries ───────────────────────────────────────
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_candles_symbol_ts
         ON candles_15m (symbol, candle_timestamp);
@@ -52,7 +45,6 @@ async function initCandlesDB() {
         ON candles_15m (candle_timestamp);
     `);
 
-    // ── Sync status table ────────────────────────────────────────────────────
     await client.query(`
       CREATE TABLE IF NOT EXISTS candle_sync_status (
         id                      SERIAL      PRIMARY KEY,

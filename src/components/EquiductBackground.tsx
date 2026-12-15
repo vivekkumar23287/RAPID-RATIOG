@@ -87,33 +87,33 @@ export default function EquiductBackground() {
 
     
     const screen1Stops = [
-      [10, 126, 140], // vibrant Equiduct cyan
-      [20, 160, 150], // bright turquoise
-      [6, 170, 190],  // glowing sky teal
+      [10, 126, 140],
+      [20, 160, 150],
+      [6, 170, 190],
       [10, 126, 140]
     ];
 
     
     const screen2Stops = [
-      [6, 75, 62],    // deep Equiduct green
-      [12, 90, 80],   // rich dark forest green
-      [15, 110, 100], // deep teal green
+      [6, 75, 62],
+      [12, 90, 80],
+      [15, 110, 100],
       [6, 75, 62]
     ];
 
     
     const screen3Stops = [
-      [15, 60, 140],  // lighter royal/sky blue (#0F3C8C)
-      [28, 80, 180],  // mid-tone bright royal blue (#1C50B4)
-      [40, 115, 230], // glowing sky blue highlight (#2873E6)
+      [15, 60, 140],
+      [28, 80, 180],
+      [40, 115, 230],
       [15, 60, 140]
     ];
 
     
     const screen5Stops = [
-      [74, 46, 0],    // deep dark honey (#4A2E00)
-      [99, 64, 0],    // rich dark amber (#634000)
-      [163, 107, 0],  // glowing gold highlight (#A36B00)
+      [74, 46, 0],
+      [99, 64, 0],
+      [163, 107, 0],
       [74, 46, 0]
     ];
 

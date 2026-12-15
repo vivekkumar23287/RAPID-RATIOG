@@ -1,21 +1,7 @@
-/**
- * run-historical-import.js
- *
- * One-time bootstrap script.
- * Runs a full sync cycle — for each symbol:
- *   • If no candles exist in DB → fetches 30d of 15m history and saves it.
- *   • If candles already exist  → fetches only the missing gap (incremental).
- *
- * It is safe to run this script multiple times; it will never duplicate candles.
- *
- * Usage:
- *   node run-historical-import.js
- */
 'use strict';
 
 require('dotenv').config({ path: '../.env.local' });
 
-// candle-worker uses scanner.js's pool — ensure env is loaded first
 const { runSyncCycle } = require('./candle-worker');
 const { pool } = require('./scanner');
 
@@ -34,7 +20,6 @@ async function main() {
 
   let result;
   try {
-    // false = use smart decision (first-import OR incremental per symbol)
     result = await runSyncCycle(false);
   } catch (err) {
     console.error('Fatal error during import:', err);

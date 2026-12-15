@@ -16,7 +16,7 @@ export type ScannerCategory =
 export type HistoryTrickFilter = "ALL" | "1" | "2" | "3";
 
 export interface ScannerHistoryInput {
-  tradingDate: string; // YYYY-MM-DD (IST)
+  tradingDate: string;
   companyName: string;
   nseSymbol: string;
   trickNumber: 1 | 2 | 3;

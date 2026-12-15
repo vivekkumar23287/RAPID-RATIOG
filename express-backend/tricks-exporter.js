@@ -1,16 +1,3 @@
-/**
- * tricks-exporter.js
- *
- * Automatically collects all stocks that triggered ANY of the 5 NSE Tricks:
- *   1. Trick 1: True Gap Scanner (Gap Up / Gap Down)
- *   2. Trick 2: 5-Candle Mother Range Setup
- *   3. Trick 3: 15-Minute 3-Candle Bullish Breakout Setup
- *   4. Trick 4: Live 15-Min Open=High (Bearish) & Open=Low (Bullish) Signals
- *   5. Trick 5: RSI (Overbought >= 70 & Oversold <= 30 Reversal Signals)
- *
- * Runs every working day (Mon-Fri) at 4:00 PM IST (16:00).
- * Generates/updates an Excel workbook with sheet name "date".
- */
 
 'use strict';
 
@@ -20,9 +7,6 @@ const xlsx = require('xlsx');
 const { pool } = require('./scanner');
 const { importAllCandles, ALL_SYMBOLS, getISTDateString, getISTTimeString } = require('./candle-importer');
 
-/**
- * Helper to get current Indian Standard Time (IST) date string in DD/MM/YYYY format
- */
 function getTodayISTString() {
   const d = new Date();
   const opts = { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' };
@@ -33,20 +17,15 @@ function getTodayISTString() {
   return `${day}/${month}/${year}`;
 }
 
-/**
- * Scan for Trick 1: True Gap Scanner (Gap Up and Gap Down)
- */
 function scanTrick1Gaps(allCandles, todayStr) {
   const gapResults = [];
 
   for (const [symbol, data] of Object.entries(allCandles)) {
-    // Trick 1 excludes NIFTY50 and BTC (BTC included in Tricks 2, 3, 4, 5)
     if (symbol === 'NIFTY50' || symbol === 'BTC' || symbol === 'BTC-USD') continue;
     try {
       const quotes = data.quotes || [];
       if (quotes.length < 2) continue;
 
-      // Group quotes by date
       const candleGroups = {};
       quotes.forEach(q => {
         if (!candleGroups[q.dateStr]) candleGroups[q.dateStr] = [];
@@ -109,14 +88,11 @@ function scanTrick1Gaps(allCandles, todayStr) {
   return gapResults;
 }
 
-/**
- * Scan for Trick 2: 5-Candle Mother Range Setup
- */
 function scanTrick2MotherRange(allCandles, todayStr) {
   const motherResults = [];
 
   for (const [symbol, data] of Object.entries(allCandles)) {
-    if (symbol === 'NIFTY50') continue; // BTC included
+    if (symbol === 'NIFTY50') continue;
     try {
       const quotes = data.quotes || [];
       if (quotes.length < 5) continue;
@@ -144,7 +120,7 @@ function scanTrick2MotherRange(allCandles, todayStr) {
 
       const C1 = prevCandles[prevCandles.length - 2];
       const C2 = prevCandles[prevCandles.length - 1];
-      const C3 = todayCandles[0]; // Mother candle (9:15 - 9:30)
+      const C3 = todayCandles[0];
       const C4 = todayCandles[1];
       const C5 = todayCandles[2];
 
@@ -173,9 +149,6 @@ function scanTrick2MotherRange(allCandles, todayStr) {
   return motherResults;
 }
 
-/**
- * Scan for Trick 3: 15-Minute 3-Candle Gap Strategy (Bullish & Bearish)
- */
 function scanTrick3Breakouts(allCandles, todayStr) {
   const gapResults = [];
 
@@ -191,7 +164,6 @@ function scanTrick3Breakouts(allCandles, todayStr) {
         const c2 = quotes[i + 1];
         const c3 = quotes[i + 2];
 
-        // Only today's setups (if dateStr available and filter applied)
         if (c3.dateStr !== todayStr && todayStr) continue;
         if (c1.dateStr && c2.dateStr && c3.dateStr) {
           if (c1.dateStr !== c2.dateStr || c2.dateStr !== c3.dateStr) continue;
@@ -244,7 +216,6 @@ function scanTrick3Breakouts(allCandles, todayStr) {
   return gapResults;
 }
 
-// Trick 4 is strictly implemented for only these 7 selected assets:
 const TRICK_4_ALLOWED = new Set([
   'APOLLOHOSP',
   'BAJAJ-AUTO',
@@ -258,11 +229,6 @@ const TRICK_4_ALLOWED = new Set([
   'BTC-USD'
 ]);
 
-/**
- * Scan for Trick 4: Live 15-Min Open=High & Open=Low Signals
- * Strictly for the 7 target assets:
- * Apollo Hospitals, Bajaj Auto, Eicher Motors, Maruti Suzuki, UltraTech Cement, Nifty 50, Bitcoin
- */
 function scanTrick4OpenHighLow(allCandles, todayStr) {
   const ohlResults = [];
 
@@ -311,9 +277,6 @@ function scanTrick4OpenHighLow(allCandles, todayStr) {
   return ohlResults;
 }
 
-/**
- * Helper to calculate RSI(23) with Wilder's smoothing
- */
 function calculateRSIQuotes(quotes, period = 23) {
   if (!quotes || quotes.length <= period) return [];
   const results = [];
@@ -343,9 +306,6 @@ function calculateRSIQuotes(quotes, period = 23) {
   return results;
 }
 
-/**
- * Calculate 14-period Simple Moving Average of RSI (Green Line)
- */
 function calculateRSIMAQuotes(rsiPoints, maLength = 14) {
   return rsiPoints.map((p, idx) => {
     if (idx < maLength - 1) return { ...p, ma: p.rsi };
@@ -360,9 +320,6 @@ function calculateRSIMAQuotes(rsiPoints, maLength = 14) {
   });
 }
 
-/**
- * Aggregate 15m quotes into 1-Hour candles for higher timeframe confirmation
- */
 function aggregateQuotesTo1H(quotes) {
   if (!quotes || quotes.length === 0) return [];
   const hourBuckets = {};
@@ -391,33 +348,23 @@ function aggregateQuotesTo1H(quotes) {
   return hourQuotes;
 }
 
-/**
- * Scan for Trick 5: RSI 60 Bullish Momentum Breakout (Yellow crosses 60 with 1H confirmation)
- * - RSI Length = 23 (Yellow)
- * - RSI-based MA = 14 (Green)
- * - Intraday cross above 60 = Strong upward momentum
- * - 1-Hour RSI above 60 = Confirmed strong upside continuation
- */
 function scanTrick5RSI(allCandles, todayStr) {
   const rsiResults = [];
 
   for (const [symbol, data] of Object.entries(allCandles)) {
-    if (symbol === 'NIFTY50') continue; // BTC included
+    if (symbol === 'NIFTY50') continue;
     try {
       const quotes = data.quotes || [];
       if (quotes.length < 25) continue;
 
-      // 1. Calculate 15m RSI(23) with 14-period MA
       const rsiPoints = calculateRSIQuotes(quotes, 23);
       if (rsiPoints.length === 0) continue;
       const rsiWithMA = calculateRSIMAQuotes(rsiPoints, 14);
 
-      // 2. Calculate 1-Hour RSI(23)
       const hourQuotes = aggregateQuotesTo1H(quotes);
       const rsi1hPoints = calculateRSIQuotes(hourQuotes, 23);
       const latest1HRsi = rsi1hPoints.length > 0 ? rsi1hPoints[rsi1hPoints.length - 1].rsi : 50;
 
-      // Filter eligible points for today
       const eligiblePoints = todayStr
         ? rsiWithMA.filter(p => p.candle.dateStr === todayStr)
         : [rsiWithMA[rsiWithMA.length - 1]];
@@ -426,7 +373,6 @@ function scanTrick5RSI(allCandles, todayStr) {
         eligiblePoints.push(rsiWithMA[rsiWithMA.length - 1]);
       }
 
-      // Check if Yellow RSI crossed above 60 (or holds above 60)
       const latestPoint = eligiblePoints[eligiblePoints.length - 1];
       const isCrossAbove60 = latestPoint.rsi >= 60;
       const isAboveMA = latestPoint.rsi >= latestPoint.ma;
@@ -465,9 +411,6 @@ function scanTrick5RSI(allCandles, todayStr) {
   return rsiResults;
 }
 
-/**
- * Query signals saved in PostgreSQL today (if database connection is active)
- */
 async function getDBSignalsToday(todayStr) {
   try {
     const { rows } = await pool.query(
@@ -502,34 +445,25 @@ async function getDBSignalsToday(todayStr) {
   }
 }
 
-/**
- * Main export function:
- * Collects all tricks for the day and writes/updates Excel file with sheet name "date"
- */
 async function exportAllTricksToExcel(targetDateStr) {
   const startTime = Date.now();
   const todayStr = targetDateStr || getTodayISTString();
   console.log(`[TRICKS EXPORTER] Starting daily tricks Excel export for ${todayStr}...`);
 
-  // 1. Import latest candles for all stocks
   const allCandles = await importAllCandles();
 
-  // 2. Run scans for all 5 tricks
   const trick1 = scanTrick1Gaps(allCandles, todayStr);
   const trick2 = scanTrick2MotherRange(allCandles, todayStr);
   const trick3 = scanTrick3Breakouts(allCandles, todayStr);
   const trick4 = scanTrick4OpenHighLow(allCandles, todayStr);
   const trick5 = scanTrick5RSI(allCandles, todayStr);
 
-  // 3. Optional DB signals overlay
   const dbSignals = await getDBSignalsToday(todayStr);
 
-  // Combine and deduplicate
   const seen = new Set();
   const todayRows = [];
 
   const addRow = (row) => {
-    // Deduplicate by Date, Symbol, and Trick Name so each company appears once per trick
     const key = `${row["Date"]}|${row["Symbol"]}|${row["Trick Name"]}`;
     if (!seen.has(key)) {
       seen.add(key);
@@ -546,9 +480,7 @@ async function exportAllTricksToExcel(targetDateStr) {
 
   console.log(`[TRICKS EXPORTER] Collected ${todayRows.length} total trick events across all 5 tricks.`);
 
-  // Persist all calculated tricks into PostgreSQL Neon DB scanner_cache
   try {
-    // 1. Trick 1: nse-gaps
     const gapUps = trick1.filter(t => t["Signal Direction"] && t["Signal Direction"].includes("BUY")).map(t => ({
       symbol: t.Symbol,
       name: t["Company Name"],
@@ -572,7 +504,6 @@ async function exportAllTricksToExcel(targetDateStr) {
       [todayStr, JSON.stringify({ gapUps, gapDowns, timestamp: new Date().toISOString() })]
     );
 
-    // 2. Trick 2: scanner-5c (5-candle mother range)
     const motherMatches = trick2.map(t => ({
       symbol: t.Symbol,
       name: t["Company Name"],
@@ -589,7 +520,6 @@ async function exportAllTricksToExcel(targetDateStr) {
       [todayStr, JSON.stringify({ success: true, matchesCount: motherMatches.length, matches: motherMatches, timestamp: new Date().toISOString() })]
     );
 
-    // 3. Trick 3: scanner-3c (15-min 3-candle gap)
     const gap3cMatches = trick3.map(t => ({
       symbol: t.Symbol,
       name: t["Company Name"],
@@ -609,7 +539,6 @@ async function exportAllTricksToExcel(targetDateStr) {
       [todayStr, JSON.stringify({ success: true, matchesCount: gap3cMatches.length, matches: gap3cMatches, timestamp: new Date().toISOString() })]
     );
 
-    // 4. Trick 5: scanner-rsi (RSI 60 breakout)
     const rsiMatches = trick5.map(t => ({
       symbol: t.Symbol,
       name: t["Company Name"],
@@ -631,7 +560,6 @@ async function exportAllTricksToExcel(targetDateStr) {
     console.warn('[TRICKS EXPORTER] DB scanner_cache insert error:', dbCacheErr.message);
   }
 
-  // If no triggers occurred today (e.g. holiday or quiet market), add an informative placeholder
   if (todayRows.length === 0) {
     todayRows.push({
       "Date": todayStr,
@@ -669,7 +597,6 @@ async function exportAllTricksToExcel(targetDateStr) {
     sorted.forEach(row => {
       const grp = getTrickGroupKey(row["Trick Name"]);
       if (prevGroup !== null && grp !== prevGroup) {
-        // 3 line gap in between every trick
         spaced.push({ "Company Name": "", "Trick Name": "", "Symbol": "", "Signal Direction": "", "Price": "", "Date": "", "Time": "", "Details": "" });
         spaced.push({ "Company Name": "", "Trick Name": "", "Symbol": "", "Signal Direction": "", "Price": "", "Date": "", "Time": "", "Details": "" });
         spaced.push({ "Company Name": "", "Trick Name": "", "Symbol": "", "Signal Direction": "", "Price": "", "Date": "", "Time": "", "Details": "" });
@@ -692,7 +619,6 @@ async function exportAllTricksToExcel(targetDateStr) {
 
   const formattedTodayRows = formatRowsWith3LineGaps(todayRows);
 
-  // Ensure export directories exist
   const backendExportDir = path.join(__dirname, 'exports');
   const frontendExportDir = path.join(__dirname, '..', 'public', 'exports');
 
@@ -708,16 +634,13 @@ async function exportAllTricksToExcel(targetDateStr) {
   const backendDailyPath = path.join(backendExportDir, dailyFileName);
   const frontendDailyPath = path.join(frontendExportDir, dailyFileName);
 
-  // Read existing master rows if available, so all historical working days are accumulated
   let masterRows = [];
   if (fs.existsSync(backendMasterPath)) {
     try {
       const existingWb = xlsx.readFile(backendMasterPath);
-      // Look for first sheet
       const sheetName = existingWb.SheetNames[0];
       if (sheetName) {
         const existingData = xlsx.utils.sheet_to_json(existingWb.Sheets[sheetName]);
-        // Filter out today's existing entries to prevent duplicates upon re-export
         masterRows = existingData.filter(r => r["Date"] !== todayStr);
       }
     } catch (e) {
@@ -725,46 +648,39 @@ async function exportAllTricksToExcel(targetDateStr) {
     }
   }
 
-  // Combine historical with today's rows (today's latest market date at top)
   const consolidatedRows = [...formattedTodayRows, ...masterRows];
 
-  // Helper to create and style a worksheet
   const createStyledWorksheet = (rows) => {
     const ws = xlsx.utils.json_to_sheet(rows);
     ws['!cols'] = [
-      { wch: 34 }, // Col A: Company Name
-      { wch: 34 }, // Col B: Trick Name
-      { wch: 14 }, // Col C: Symbol
-      { wch: 18 }, // Col D: Signal Direction
-      { wch: 14 }, // Col E: Price
-      { wch: 14 }, // Col F: Date
-      { wch: 18 }, // Col G: Time
-      { wch: 55 }, // Col H: Details
+      { wch: 34 },
+      { wch: 34 },
+      { wch: 14 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 14 },
+      { wch: 18 },
+      { wch: 55 },
     ];
     return ws;
   };
 
-  // Sheet name format: DD.MM.YYYY (e.g. 27.10.2026)
   const sheetDateName = todayStr.replace(/\//g, '.');
 
-  // 1. Master Workbook — Primary sheet name is the date of the export (DD.MM.YYYY)
   const masterWb = xlsx.utils.book_new();
   const masterWs = createStyledWorksheet(consolidatedRows);
   xlsx.utils.book_append_sheet(masterWb, masterWs, sheetDateName);
 
-  // Also add a convenient day-specific tab in the master file if different
   const todayWs = createStyledWorksheet(formattedTodayRows);
-  const dayTabName = safeDateStr.slice(0, 31); // Excel sheet max 31 chars
+  const dayTabName = safeDateStr.slice(0, 31);
   if (dayTabName !== sheetDateName) {
     xlsx.utils.book_append_sheet(masterWb, todayWs, dayTabName);
   }
 
-  // 2. Daily Workbook — Sheet name is strictly the date of the export (DD.MM.YYYY)
   const dailyWb = xlsx.utils.book_new();
   const dailyWs = createStyledWorksheet(formattedTodayRows);
   xlsx.utils.book_append_sheet(dailyWb, dailyWs, sheetDateName);
 
-  // Write files
   xlsx.writeFile(masterWb, backendMasterPath);
   xlsx.writeFile(masterWb, frontendMasterPath);
   xlsx.writeFile(dailyWb, backendDailyPath);

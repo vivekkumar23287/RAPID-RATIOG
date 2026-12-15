@@ -11,9 +11,6 @@ export interface ScannerFreshnessMeta {
   candleSlotKey?: string;
 }
 
-/**
- * Step backward from `date` (in IST) to find the most recent active NSE trading day.
- */
 export function getMostRecentTradingDate(date: Date = new Date()): string {
   const d = new Date(date.getTime());
   for (let i = 0; i < 15; i++) {
@@ -26,9 +23,6 @@ export function getMostRecentTradingDate(date: Date = new Date()): string {
   return getISTMarketTime(date).dateStr;
 }
 
-/**
- * Determine the latest required Trick 1 trading date (9:15-9:30 AM candle must be closed).
- */
 export function getLatestRequiredTrick1Date(now: Date = new Date()): string {
   const info = getISTMarketTime(now);
   const totalMin = info.hour * 60 + info.minute;
@@ -39,10 +33,6 @@ export function getLatestRequiredTrick1Date(now: Date = new Date()): string {
   return getMostRecentTradingDate(prev);
 }
 
-/**
- * Determine the latest completed 15m candle slot in Asia/Kolkata.
- * Schedule: 09:30, 09:45, 10:00, ..., 15:30 IST.
- */
 export function getLatestCompleted15mSlot(now: Date = new Date()): CompletedSlotInfo {
   const info = getISTMarketTime(now);
   const totalMin = info.hour * 60 + info.minute;
@@ -67,10 +57,6 @@ export function getLatestCompleted15mSlot(now: Date = new Date()): CompletedSlot
   };
 }
 
-/**
- * Determine the latest completed 1h candle slot in Asia/Kolkata (Chartink clock-hour alignment).
- * Schedule: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 15:30 IST.
- */
 export function getLatestCompleted1hSlot(now: Date = new Date()): CompletedSlotInfo {
   const info = getISTMarketTime(now);
   const totalMin = info.hour * 60 + info.minute;
@@ -97,9 +83,6 @@ export function getLatestCompleted1hSlot(now: Date = new Date()): CompletedSlotI
   };
 }
 
-/**
- * Check Trick 1 freshness using trading date, scan status, and data completeness (not timestamp alone).
- */
 export function isTrick1DataFresh(params: {
   requiredDate: string;
   storedDate?: string;
@@ -114,9 +97,6 @@ export function isTrick1DataFresh(params: {
   return params.lastScanStatus === "SUCCESS" || params.gapUpsCount + params.gapDownsCount > 0;
 }
 
-/**
- * Check whether an individual Trick 2 scanner is already current for `expectedSlotKey`.
- */
 export function isTrick2ScannerFresh(
   meta: ScannerFreshnessMeta | undefined,
   expectedSlotKey: string
@@ -125,9 +105,6 @@ export function isTrick2ScannerFresh(
   return meta.status === "SUCCESS" && meta.candleSlotKey === expectedSlotKey;
 }
 
-/**
- * Compute the next expected scan time string in IST for display in the UI.
- */
 export function getNextExpectedScanIST(now: Date = new Date()): string {
   const info = getISTMarketTime(now);
   if (!info.isTradingDay) {
@@ -142,7 +119,6 @@ export function getNextExpectedScanIST(now: Date = new Date()): string {
     return "Next trading day 09:31:00 IST";
   }
 
-  // Next 15-minute close + 1 minute finalization delay
   const currentSlot = Math.floor(totalMin / 15) * 15;
   const nextClose = currentSlot + 15;
   const nextScanMin = Math.min(nextClose + 1, 15 * 60 + 31);
@@ -151,9 +127,6 @@ export function getNextExpectedScanIST(now: Date = new Date()): string {
   return `Today ${hh}:${mm}:00 IST`;
 }
 
-/**
- * Detect if a scheduled 15m or 1h scan is missed/outdated during active market hours.
- */
 export function getMissedScanWarning(params: {
   now?: Date;
   m15Meta?: ScannerFreshnessMeta;

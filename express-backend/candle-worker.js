@@ -1,30 +1,3 @@
-/**
- * candle-worker.js
- * Background worker: persists 15-minute OHLCV candles to candles_15m table.
- *
- * DESIGN RULES (critical):
- * ─────────────────────────────────────────────────────────────────────────────
- * 1. HISTORICAL IMPORT (runs once):
- *    • Triggered only when latestStoredTs === null (no data in DB for that symbol).
- *    • Fetches the maximum available history (30d from Yahoo).
- *    • After success, sets latestStoredTs — subsequent runs are incremental.
- *
- * 2. INCREMENTAL SYNC (all normal scheduled runs):
- *    • Reads latestStoredTs from candle_sync_status (DB-persisted).
- *    • Computes the minimum Yahoo `range` param that covers only the gap.
- *    • Filters incoming candles: only saves those with timestamp > latestStoredTs
- *      (one-candle overlap kept to handle forming-candle corrections).
- *    • NEVER downloads 30d of history during a normal sync.
- *    • Duplicate-safe: DB UNIQUE constraint + ON CONFLICT DO UPDATE.
- *
- * 3. NO HISTORY DELETION — old candles are never removed.
- *
- * 4. FORMING CANDLES — a candle whose 15-min slot has not ended yet is stored
- *    with is_complete=false and updated in-place on future syncs.
- *
- * 5. CONCURRENT RUN GUARD — only one cycle runs at a time.
- * ─────────────────────────────────────────────────────────────────────────────
- */
 
 'use strict';
 
@@ -44,54 +17,44 @@ const {
   getSyncStatus,
 } = require('./candle-db');
 
-// ── Constants ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_EXCHANGE   = 'NSE';
-const HISTORY_RANGE      = '30d';          // used only for first-ever import
-const MAX_YAHOO_RANGE    = '30d';          // Yahoo's practical 15m history limit
-const OVERLAP_CANDLES    = 2;              // keep this many existing candles in overlap
-const MAX_DELAY_MS       = 800;            // max jitter between symbol requests (ms)
-const BATCH_SIZE         = 8;             // symbols processed in one wave
-const BATCH_DELAY_MS     = 1200;          // pause between waves (ms)
+const HISTORY_RANGE      = '30d';
+const MAX_YAHOO_RANGE    = '30d';
+const OVERLAP_CANDLES    = 2;
+const MAX_DELAY_MS       = 800;
+const BATCH_SIZE         = 8;
+const BATCH_DELAY_MS     = 1200;
 
-// 15-min candle duration in seconds
 const CANDLE_SECONDS     = 15 * 60;
 
-// Concurrent-run guard
 let isRunning = false;
 
-// Symbols to persist — all Nifty-50 stocks + NIFTY50 index + BTC
 const WORKER_SYMBOLS = [
   ...ALL_SYMBOLS,
   { symbol: 'NIFTY50', name: 'Nifty 50 Index',  exchange: 'NSE'    },
   { symbol: 'BTC',     name: 'Bitcoin',           exchange: 'CRYPTO' },
 ];
 
-// ── Yahoo ticker mapping ──────────────────────────────────────────────────────
 function toYahooTicker(symbol, exchange) {
   if (symbol === 'NIFTY50') return '^NSEI';
   if (symbol === 'BTC')     return 'BTC-USD';
   return `${symbol}.NS`;
 }
 
-// ── Calculate the minimum Yahoo range string that covers the gap ──────────────
-// Yahoo Finance accepts: 1d, 2d, 5d, 10d, 15d, 30d (for 15m interval)
-// We pick the smallest range that covers (nowTs - latestStoredTs).
 function gapToYahooRange(latestStoredTs) {
-  if (latestStoredTs === null) return HISTORY_RANGE; // first-ever import
+  if (latestStoredTs === null) return HISTORY_RANGE;
   const nowTs = Math.floor(Date.now() / 1000);
   const gapDays = (nowTs - latestStoredTs) / 86400;
 
-  if (gapDays <= 1)  return '2d';   // 2d covers up to ~1.5d gap with buffer
+  if (gapDays <= 1)  return '2d';
   if (gapDays <= 4)  return '5d';
   if (gapDays <= 9)  return '10d';
   if (gapDays <= 14) return '15d';
-  return MAX_YAHOO_RANGE;           // 30d — maximum available
+  return MAX_YAHOO_RANGE;
 }
 
-// ── Fetch raw 15m candles from Yahoo Finance ──────────────────────────────────
 async function fetchYahooCandles(ticker, range) {
-  // Try both Yahoo mirrors — index tickers like ^NSEI sometimes get throttled on query1
   const endpoints = [
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=15m&range=${range}`,
     `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=15m&range=${range}`,
@@ -99,7 +62,6 @@ async function fetchYahooCandles(ticker, range) {
 
   let lastError;
   for (const url of endpoints) {
-    // 20-second timeout per attempt
     const controller = new AbortController();
     const timeoutId  = setTimeout(() => controller.abort(), 20000);
 
@@ -117,7 +79,7 @@ async function fetchYahooCandles(ticker, range) {
 
       if (!res.ok) {
         lastError = new Error(`Yahoo HTTP ${res.status} for ${ticker}`);
-        await new Promise(r => setTimeout(r, 2000)); // wait before retry
+        await new Promise(r => setTimeout(r, 2000));
         continue;
       }
 
@@ -129,7 +91,6 @@ async function fetchYahooCandles(ticker, range) {
       const q = result.indicators?.quote?.[0];
       if (!q) return [];
 
-      // De-duplicate by 15m aligned timestamp
       const candleMap = new Map();
       for (let i = 0; i < timestamps.length; i++) {
         const rawOpen  = q.open[i];
@@ -168,26 +129,23 @@ async function fetchYahooCandles(ticker, range) {
       lastError = err.name === 'AbortError'
         ? new Error(`Fetch timed out for ${ticker} (20s)`)
         : err;
-      await new Promise(r => setTimeout(r, 2000)); // wait before trying mirror
+      await new Promise(r => setTimeout(r, 2000));
     }
   }
 
   throw lastError || new Error(`All endpoints failed for ${ticker}`);
 }
 
-// ── Filter candles: for NSE stocks, keep only trading hours; allow all for CRYPTO ──
 function applyMarketFilter(candles, exchange) {
-  if (exchange === 'CRYPTO') return candles; // BTC trades 24/7
+  if (exchange === 'CRYPTO') return candles;
   return candles.filter(c => isWeekdayIST(c.timestamp) && isMarketHoursIST(c.timestamp));
 }
 
-// ── Core: sync one symbol ─────────────────────────────────────────────────────
 async function syncSymbol(symbolObj) {
   const { symbol, name } = symbolObj;
   const exchange = symbolObj.exchange || DEFAULT_EXCHANGE;
   const logPrefix = `[WORKER][${symbol}]`;
 
-  // Record attempt time
   await updateSyncStatus(symbol, exchange, {
     lastSyncAttempt: new Date(),
     syncStatus:      'running',
@@ -196,11 +154,9 @@ async function syncSymbol(symbolObj) {
   });
 
   try {
-    // ── Step 1: determine latest stored timestamp ────────────────────────────
     const latestStoredTs = await getLatestCandleTs(symbol, exchange);
     const isFirstImport  = (latestStoredTs === null);
 
-    // ── Step 2: pick the minimum Yahoo range needed ──────────────────────────
     const range = gapToYahooRange(latestStoredTs);
     const ticker = toYahooTicker(symbol, exchange);
 
@@ -209,7 +165,6 @@ async function syncSymbol(symbolObj) {
       `range=${range} | latest=${latestStoredTs ? new Date(latestStoredTs * 1000).toISOString() : 'none'}`
     );
 
-    // ── Step 3: fetch from Yahoo ─────────────────────────────────────────────
     const rawCandles = await fetchYahooCandles(ticker, range);
     if (rawCandles.length === 0) {
       console.log(`${logPrefix} No data returned from Yahoo`);
@@ -225,25 +180,16 @@ async function syncSymbol(symbolObj) {
       return { symbol, inserted: 0, updated: 0, total };
     }
 
-    // ── Step 4: apply market-hours filter ────────────────────────────────────
     const filtered = applyMarketFilter(rawCandles, exchange);
 
-    // ── Step 5: incremental filter ────────────────────────────────────────────
-    // For incremental syncs, only keep candles newer than (latestStoredTs - overlap).
-    // The overlap covers:
-    //   a) the last still-forming candle that was stored as is_complete=false
-    //   b) legitimate corrections Yahoo publishes for recent candles
     let candlesToStore;
     if (isFirstImport) {
-      // First-ever import: save everything
       candlesToStore = filtered;
     } else {
-      // Overlap = last OVERLAP_CANDLES worth of 15m slots before latest stored
       const overlapCutoff = latestStoredTs - OVERLAP_CANDLES * CANDLE_SECONDS;
       candlesToStore = filtered.filter(c => c.timestamp >= overlapCutoff);
 
       if (candlesToStore.length === 0) {
-        // Nothing newer — already up to date
         console.log(`${logPrefix} ✅ Already up-to-date (no new candles)`);
         const total = await getCandleCount(symbol, exchange);
         await updateSyncStatus(symbol, exchange, {
@@ -258,7 +204,6 @@ async function syncSymbol(symbolObj) {
       }
     }
 
-    // ── Step 6: upsert into DB ────────────────────────────────────────────────
     const { inserted, updated } = await upsertCandles(symbol, exchange, candlesToStore);
 
     const newLatestTs = candlesToStore[candlesToStore.length - 1]?.timestamp;
@@ -294,7 +239,6 @@ async function syncSymbol(symbolObj) {
   }
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 function sleep(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
@@ -302,9 +246,6 @@ function jitter(maxMs) {
   return sleep(Math.floor(Math.random() * maxMs));
 }
 
-// ── Run a full sync cycle across all symbols ──────────────────────────────────
-// Each symbol self-determines whether it needs a first import or just incremental.
-// `forceHistorical` forces the 30d range even if data already exists (manual backfill only).
 async function runSyncCycle(forceHistorical = false) {
   if (isRunning) {
     console.log('[WORKER] ⚠ Previous cycle still running — skipping this trigger');
@@ -323,8 +264,6 @@ async function runSyncCycle(forceHistorical = false) {
   let totalUpdated  = 0;
   let errors        = 0;
 
-  // Use forceHistorical to override the incremental logic
-  // We temporarily wrap syncSymbol to force history range if needed
   const symbolsToProcess = forceHistorical
     ? WORKER_SYMBOLS.map(s => ({ ...s, _forceHistorical: true }))
     : WORKER_SYMBOLS;
@@ -337,8 +276,6 @@ async function runSyncCycle(forceHistorical = false) {
 
       let result;
       if (symbolObj._forceHistorical) {
-        // Override: pretend it's a first import by temporarily clearing the
-        // latest timestamp (we do NOT delete from DB; just override decision)
         result = await syncSymbolForced(symbolObj);
       } else {
         result = await syncSymbol(symbolObj);
@@ -364,7 +301,6 @@ async function runSyncCycle(forceHistorical = false) {
   return { results, totalInserted, totalUpdated, errors, elapsed };
 }
 
-// ── Force historical fetch (ignores existing latestStoredTs in decision) ──────
 async function syncSymbolForced(symbolObj) {
   const { symbol, name } = symbolObj;
   const exchange   = symbolObj.exchange || DEFAULT_EXCHANGE;
@@ -417,7 +353,6 @@ async function syncSymbolForced(symbolObj) {
   }
 }
 
-// ── Manual backfill for a single symbol ──────────────────────────────────────
 async function backfillSymbol(symbol) {
   const symbolObj = WORKER_SYMBOLS.find(
     s => s.symbol.toUpperCase() === symbol.toUpperCase()
